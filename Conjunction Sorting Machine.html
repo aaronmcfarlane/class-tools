@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Conjunction Sorting Machine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #EAF4FB; --paper: #FDFEFF; --card: #FFFFFF; --ink: #223047; --ink-soft: #5B6B85;
+    --accent: #7C5CFC; --accent-ink: #FFFFFF; --accent-2: #FFB100;
+    --success: #1E9E73; --success-bg: #E4F8EF; --error: #E1544C; --error-bg: #FDEAE9;
+    --line: #D7E3F0; --locked-bg: #F1F4F8; --shadow: 0 6px 0 rgba(34,48,71,0.08);
+    --c-and: #1E9E73; --c-but: #E1544C; --c-so: #2F7DE1; --on-conj: #FFFFFF;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #10182A; --paper: #17223A; --card: #1B2740; --ink: #EFF3FA; --ink-soft: #A9B7CE;
+      --accent: #9C86FF; --accent-ink: #10182A; --accent-2: #FFC94A;
+      --success: #4FD9A6; --success-bg: #133528; --error: #FF8A83; --error-bg: #3A1A1A;
+      --line: #2B3A57; --locked-bg: #16223A; --shadow: 0 6px 0 rgba(0,0,0,0.25);
+      --c-and: #4FD9A6; --c-but: #FF8A83; --c-so: #7FB2FF; --on-conj: #10182A;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #10182A; --paper: #17223A; --card: #1B2740; --ink: #EFF3FA; --ink-soft: #A9B7CE;
+    --accent: #9C86FF; --accent-ink: #10182A; --accent-2: #FFC94A;
+    --success: #4FD9A6; --success-bg: #133528; --error: #FF8A83; --error-bg: #3A1A1A;
+    --line: #2B3A57; --locked-bg: #16223A; --shadow: 0 6px 0 rgba(0,0,0,0.25);
+    --c-and: #4FD9A6; --c-but: #FF8A83; --c-so: #7FB2FF; --on-conj: #10182A;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--bg); }
+  body { margin: 0; font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink);
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); min-height: 100%; }
+  h1, h2, h3 { font-family: 'Baloo 2', 'Nunito', sans-serif; margin: 0; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 18px 50px; }
+  header { text-align: center; margin-bottom: 18px; }
+  header h1 { font-size: 34px; font-weight: 700; }
+  header p { margin: 6px 0 0; color: var(--ink-soft); font-size: 17px; }
+  .card { background: var(--card); border-radius: 20px; padding: 22px; margin-bottom: 20px; box-shadow: var(--shadow); border: 1px solid var(--line); }
+
+  .stats { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .stat { background: var(--locked-bg); border-radius: 14px; padding: 6px 16px; text-align: center; min-width: 110px; }
+  .stat b { font-family: 'Baloo 2', sans-serif; font-size: 24px; display: block; line-height: 1.2; }
+  .stat span { font-size: 12px; color: var(--ink-soft); }
+
+  .chips { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .chip { font: 700 15px 'Nunito', sans-serif; padding: 9px 18px; border-radius: 999px; border: 2px solid var(--line);
+    background: var(--paper); color: var(--ink); cursor: pointer; }
+  .chip.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+  .sentence { background: var(--paper); border: 2px dashed var(--line); border-radius: 16px; padding: 28px 18px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 12px;
+    font-family: 'Baloo 2', sans-serif; font-size: clamp(24px, 4.2vw, 42px); line-height: 1.3; text-align: center; min-height: 170px; }
+  .slot { display: inline-flex; align-items: center; justify-content: center; min-width: 120px; height: 62px; padding: 0 16px;
+    border-radius: 14px; border: 3px dashed var(--ink-soft); color: var(--ink-soft); font-size: 0.8em; font-weight: 700; }
+  .slot.filled { border-style: solid; color: var(--on-conj); border-color: transparent; }
+  .slot.and { background: var(--c-and); } .slot.but { background: var(--c-but); } .slot.so { background: var(--c-so); }
+  .slot.shake { animation: shake .4s; }
+  @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+
+  .conj-row { display: flex; gap: 16px; margin-top: 18px; }
+  .conj { flex: 1 1 0; min-height: 96px; border: 0; border-radius: 20px; cursor: pointer; color: var(--on-conj);
+    font: 700 clamp(30px, 5vw, 44px) 'Baloo 2', sans-serif; box-shadow: 0 8px 0 rgba(0,0,0,0.18); }
+  .conj:active { transform: translateY(4px); box-shadow: 0 4px 0 rgba(0,0,0,0.18); }
+  .conj.and { background: var(--c-and); } .conj.but { background: var(--c-but); } .conj.so { background: var(--c-so); }
+  .conj:disabled { opacity: .45; cursor: default; }
+
+  .msg { font-size: 20px; margin-top: 16px; min-height: 56px; font-weight: 800; text-align: center; }
+  .msg.success { color: var(--success); } .msg.error { color: var(--error); }
+  .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn { font: 700 18px 'Baloo 2', sans-serif; padding: 12px 26px; border-radius: 14px; border: 2px solid var(--line);
+    background: var(--paper); color: var(--ink); cursor: pointer; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); box-shadow: 0 5px 0 rgba(0,0,0,0.15); }
+  .btn[hidden] { display: none; }
+
+  .key { display: flex; gap: 12px; flex-wrap: wrap; }
+  .key div { flex: 1 1 220px; background: var(--locked-bg); border-radius: 14px; padding: 12px 14px; font-size: 15px; color: var(--ink-soft); }
+  .key b { font-family: 'Baloo 2', sans-serif; font-size: 20px; display: block; }
+  .key .and b { color: var(--c-and); } .key .but b { color: var(--c-but); } .key .so b { color: var(--c-so); }
+
+  details summary { cursor: pointer; font: 700 18px 'Baloo 2', sans-serif; }
+  details p { color: var(--ink-soft); font-size: 14px; }
+  textarea { width: 100%; min-height: 170px; font: 14px/1.5 'Nunito', sans-serif; padding: 10px; border-radius: 10px;
+    border: 2px solid var(--line); background: var(--paper); color: var(--ink); }
+  .toggle { display: flex; gap: 8px; align-items: center; justify-content: center; font-size: 15px; color: var(--ink-soft); margin-top: 14px; }
+  @media (max-width: 560px) { .conj-row { flex-direction: column; } header h1 { font-size: 27px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Conjunction Sorting Machine</h1>
+    <p>Read both parts. Which glue word joins them best?</p>
+  </header>
+
+  <div class="card">
+    <div class="stats">
+      <div class="stat"><b id="sRight">0</b><span>first-try correct</span></div>
+      <div class="stat"><b id="sTotal">0</b><span>sentences</span></div>
+      <div class="stat"><b id="sStreak">0</b><span>streak ⭐</span></div>
+    </div>
+    <div class="chips" id="chips">
+      <button class="chip active" data-f="all">Mix it up</button>
+      <button class="chip" data-f="and">AND only</button>
+      <button class="chip" data-f="but">BUT only</button>
+      <button class="chip" data-f="so">SO only</button>
+    </div>
+
+    <div class="sentence" id="sentence" aria-live="polite"></div>
+
+    <div class="conj-row">
+      <button class="conj and" data-c="and">and</button>
+      <button class="conj but" data-c="but">but</button>
+      <button class="conj so" data-c="so">so</button>
+    </div>
+
+    <div class="msg" id="msg"></div>
+    <div class="actions">
+      <button class="btn" id="replay" hidden>🔊 Read it again</button>
+      <button class="btn primary" id="next" hidden>Next sentence ➜</button>
+    </div>
+    <label class="toggle"><input type="checkbox" id="speak" checked> Read sentences aloud</label>
+  </div>
+
+  <div class="card">
+    <div class="key">
+      <div class="and"><b>AND</b>adds one more idea.</div>
+      <div class="but"><b>BUT</b>shows a surprise or a difference.</div>
+      <div class="so"><b>SO</b>shows a result: what happened because of the first part.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Teacher: use your own sentences</summary>
+      <p>One per line: <b>first part | second part | and / but / so</b>. Leave off the capital and period on the second part. Optional: add a fourth part, like <b>| and</b>, if another conjunction also works.</p>
+      <textarea id="custom"></textarea>
+      <div class="actions" style="margin-top:12px">
+        <button class="btn primary" id="useCustom">Use these sentences</button>
+        <button class="btn" id="resetCustom">Back to the starter set</button>
+      </div>
+      <div class="msg" id="customMsg" style="min-height:24px;font-size:15px"></div>
+    </details>
+  </div>
+</div>
+
+<script>
+const STARTER = [
+  ["I packed my lunch","I grabbed my backpack","and"],
+  ["Grandma baked bread","Grandpa made soup","and"],
+  ["I fed the fish","I watered the plants","and"],
+  ["Our class sang a song","we clapped along","and"],
+  ["Noah brought a ball","Zoe brought a rope","and"],
+  ["The sun came out","the snow began to melt","and","so"],
+  ["I wanted to play outside","it was too cold","but"],
+  ["Sam studied hard","the test was still tricky","but"],
+  ["The cookies smelled great","they tasted burnt","but"],
+  ["I like pizza","my sister likes pasta","but"],
+  ["The puppy is small","it is very loud","but"],
+  ["I tried to call you","nobody picked up","but"],
+  ["We wanted to go to the park","it started to rain","but"],
+  ["I was hungry","I ate a snack","so","and"],
+  ["It was raining","we stayed inside","so","and"],
+  ["Ava lost her mitten","she asked the teacher for help","so"],
+  ["The room was dark","I turned on the light","so"],
+  ["My shoes were muddy","I took them off at the door","so"],
+  ["The bell rang","we lined up at the door","so","and"],
+  ["I was tired","I went to bed early","so"]
+];
+const HINTS = {
+  and: "Hint: does the second part ADD one more idea?",
+  but: "Hint: is the second part a SURPRISE or a difference?",
+  so: "Hint: is the second part a RESULT of the first part?"
+};
+const $ = id => document.getElementById(id);
+let pairs = STARTER.slice(), filter = "all", pool = [], cur = null, locked = false, tries = 0, last = null;
+let right = 0, total = 0, streak = 0;
+
+function shuffle(a){ a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function refill(){ pool = shuffle(pairs.filter(p => filter==="all" || p[2]===filter)); if (!pool.length) pool = shuffle(pairs); }
+function say(t){
+  if (!$("speak").checked || !("speechSynthesis" in window)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = 0.9; u.lang = "en-US"; speechSynthesis.speak(u); } catch(e){}
+}
+function sentenceText(c){ return cur[0] + ", " + c + " " + cur[1] + "."; }
+function render(c, state){
+  const box = $("sentence"); box.textContent = "";
+  const a = document.createElement("span"); a.textContent = cur[0] + ",";
+  const s = document.createElement("span"); s.className = "slot" + (c ? " filled " + c : ""); s.id = "slot";
+  s.textContent = c || "?";
+  const b = document.createElement("span"); b.textContent = cur[1] + ".";
+  box.append(a, s, b);
+  if (state === "shake") s.classList.add("shake");
+}
+function stats(){ $("sRight").textContent = right; $("sTotal").textContent = total; $("sStreak").textContent = streak; }
+function next(){
+  if (!pool.length) refill();
+  cur = pool.pop();
+  if (last && cur === last && pool.length) { const t = cur; cur = pool.pop(); pool.unshift(t); }
+  last = cur; locked = false; tries = 0;
+  render(null); $("msg").textContent = ""; $("msg").className = "msg";
+  $("next").hidden = true; $("replay").hidden = true;
+  document.querySelectorAll(".conj").forEach(b => b.disabled = false);
+}
+function setMsg(t, cls){ const m = $("msg"); m.textContent = t; m.className = "msg " + cls; }
+function choose(c){
+  if (locked || !cur) return;
+  const ans = cur[2], alt = cur[3];
+  const ok = c === ans || c === alt;
+  if (tries === 0) { total++; if (ok) { right++; streak++; } else streak = 0; }
+  say(sentenceText(c));
+  if (ok) {
+    render(c); locked = true;
+    setMsg(c === ans ? "Yes! “" + c + "” is the best fit. Now say your own sentence with “" + c + "”!" :
+      "That works too! The best fit is “" + ans + "”.", "success");
+  } else {
+    tries++;
+    if (tries >= 3) {
+      render(ans); locked = true; say(sentenceText(ans));
+      setMsg("The best fit is “" + ans + "”. Let’s read it together.", "error");
+    } else {
+      render(c, "shake");
+      setMsg("Not quite. " + HINTS[ans], "error");
+    }
+  }
+  if (locked) {
+    $("next").hidden = false; $("replay").hidden = false;
+    document.querySelectorAll(".conj").forEach(b => b.disabled = true);
+  }
+  stats();
+}
+document.querySelectorAll(".conj").forEach(b => b.addEventListener("click", () => choose(b.dataset.c)));
+$("next").addEventListener("click", next);
+$("replay").addEventListener("click", () => { const s = $("slot"); say(sentenceText(s.textContent)); });
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  filter = b.dataset.f;
+  document.querySelectorAll(".chip").forEach(x => x.classList.toggle("active", x === b));
+  refill(); next();
+});
+
+function toText(list){ return list.map(p => p.slice(0,3).join(" | ") + (p[3] ? " | " + p[3] : "")).join("\n"); }
+$("custom").value = toText(STARTER);
+$("useCustom").addEventListener("click", () => {
+  const ok = ["and","but","so"], out = [];
+  $("custom").value.split("\n").forEach(line => {
+    const p = line.split("|").map(x => x.trim());
+    if (p.length >= 3 && p[0] && p[1] && ok.includes(p[2].toLowerCase())) {
+      const row = [p[0].replace(/[.,]+$/,""), p[1].replace(/[.]+$/,""), p[2].toLowerCase()];
+      if (p[3] && ok.includes(p[3].toLowerCase())) row.push(p[3].toLowerCase());
+      out.push(row);
+    }
+  });
+  const m = $("customMsg");
+  if (!out.length) { m.textContent = "No usable lines found. Check the format."; m.className = "msg error"; return; }
+  pairs = out; refill(); next();
+  m.textContent = out.length + " sentences loaded."; m.className = "msg success";
+});
+$("resetCustom").addEventListener("click", () => {
+  pairs = STARTER.slice(); $("custom").value = toText(STARTER); refill(); next();
+  $("customMsg").textContent = "Starter set restored."; $("customMsg").className = "msg success";
+});
+
+refill(); next(); stats();
+</script>
+</body>
+</html>
