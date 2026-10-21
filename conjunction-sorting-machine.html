@@ -75,19 +75,50 @@ details summary { cursor: pointer; font-weight: 900; font-size: 1.05rem; }
 details p { color: var(--muted); font-size: 0.85rem; font-weight: 600; margin: 8px 0; }
 textarea { width: 100%; min-height: 170px; font: 600 14px/1.5 'Nunito', sans-serif; padding: 10px; border-radius: 12px; border: 2px solid var(--line); background: #fbf8f5; color: var(--text); }
 .toggle { display: flex; gap: 8px; align-items: center; justify-content: center; font-size: 0.9rem; font-weight: 700; color: var(--muted); margin-top: 14px; }
+
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.topbar .back { margin: 0; }
+.btn.small { padding: 7px 16px; font-size: 0.85rem; border-radius: 12px; }
+
+/* FULL SCREEN: fit everything on one canvas, no scrolling */
+html.fs, html.fs body { overflow: hidden; }
+body.fs { height: 100vh; height: 100dvh; padding: 12px 18px; }
+.fs .wrap { max-width: none; height: 100%; display: flex; flex-direction: column; }
+.fs .back, .fs header .eyebrow, .fs header p, .fs #teacher { display: none; }
+.fs .topbar { justify-content: flex-end; margin: 0; position: absolute; top: 0; right: 0; z-index: 5; }
+.fs header { margin-bottom: 8px; }
+.fs header h1 { font-size: clamp(1.3rem, 4vh, 2.2rem); }
+.fs #machine { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 10px; padding: 14px 20px; }
+.fs .stats { margin-bottom: 8px; }
+.fs .stat { padding: 3px 12px; }
+.fs .stat b { font-size: 1.2rem; }
+.fs .chips { margin-bottom: 10px; }
+.fs .sentence { flex: 1; min-height: 0; padding: 12px; font-size: clamp(26px, min(5vw, 8vh), 64px); }
+.fs .slot { height: 1.5em; }
+.fs .conj-row { margin-top: 12px; }
+.fs .conj { min-height: 0; height: clamp(64px, 13vh, 120px); }
+.fs .msg { min-height: 2.6em; margin-top: 6px; font-size: clamp(1rem, 2.8vh, 1.4rem); }
+.fs .toggle { margin-top: 6px; }
+.fs #keycard { margin-bottom: 0; padding: 8px 12px; }
+.fs .key { flex-wrap: nowrap; }
+.fs .key div { flex: 1 1 0; padding: 6px 10px; font-size: 0.78rem; }
+.fs .key b { display: inline; margin-right: 6px; font-size: 1rem; }
 @media (max-width: 560px) { .conj-row { flex-direction: column; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <a class="back" href="index.html">← Classroom Tools</a>
+  <div class="topbar">
+    <a class="back" href="index.html">← Classroom Tools</a>
+    <button class="btn small" id="fsBtn">⛶ Full screen</button>
+  </div>
   <header>
     <div class="eyebrow">ELA · Compound Sentences</div>
     <h1>Conjunction Sorting Machine</h1>
     <p>Read both parts. Which glue word joins them best?</p>
   </header>
 
-  <div class="card">
+  <div class="card" id="machine">
     <div class="stats">
       <div class="stat"><b id="sRight">0</b><span>first-try correct</span></div>
       <div class="stat"><b id="sTotal">0</b><span>sentences</span></div>
@@ -116,7 +147,7 @@ textarea { width: 100%; min-height: 170px; font: 600 14px/1.5 'Nunito', sans-ser
     <label class="toggle"><input type="checkbox" id="speak" checked> Read sentences aloud</label>
   </div>
 
-  <div class="card">
+  <div class="card" id="keycard">
     <div class="key">
       <div class="and"><b>AND</b>adds one more idea.</div>
       <div class="but"><b>BUT</b>shows a surprise or a difference.</div>
@@ -124,7 +155,7 @@ textarea { width: 100%; min-height: 170px; font: 600 14px/1.5 'Nunito', sans-ser
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="teacher">
     <details>
       <summary>Teacher: use your own sentences</summary>
       <p>One per line: <b>first part | second part | and / but / so</b>. Leave off the capital and period on the second part. Optional: add a fourth part, like <b>| and</b>, if another conjunction also works.</p>
@@ -253,6 +284,25 @@ $("useCustom").addEventListener("click", () => {
 $("resetCustom").addEventListener("click", () => {
   pairs = STARTER.slice(); $("custom").value = toText(STARTER); refill(); next();
   $("customMsg").textContent = "Starter set restored."; $("customMsg").className = "msg success";
+});
+
+const fsBtn = $("fsBtn");
+function setFs(on){
+  document.body.classList.toggle("fs", on);
+  document.documentElement.classList.toggle("fs", on);
+  fsBtn.textContent = on ? "✕ Exit full screen" : "⛶ Full screen";
+}
+fsBtn.addEventListener("click", () => {
+  const on = !document.body.classList.contains("fs");
+  setFs(on);
+  const el = document.documentElement;
+  try {
+    if (on) { const r = el.requestFullscreen || el.webkitRequestFullscreen; if (r) { const p = r.call(el); if (p && p.catch) p.catch(() => {}); } }
+    else if (document.fullscreenElement) document.exitFullscreen();
+  } catch (e) {}
+});
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && document.body.classList.contains("fs")) setFs(false);
 });
 
 refill(); next(); stats();
