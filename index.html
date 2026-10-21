@@ -30,6 +30,9 @@
 
   --orange:       #e07c2a;
   --orange-light: #fef0e2;
+
+  --purple:       #7c5cc4;
+  --purple-light: #efe9fa;
 }
 
 body {
@@ -112,6 +115,7 @@ h1 {
 }
 
 .tab[data-cat="utilities"].active { color: var(--pink); }
+.tab[data-cat="ela"].active { color: var(--purple); }
 .tab[data-cat="arts"].active { color: var(--red); }
 .tab[data-cat="science"].active { color: var(--blue); }
 .tab[data-cat="math"].active { color: var(--green); }
@@ -185,6 +189,9 @@ h1 {
 .tool-card.tasks { border-left-color: var(--pink); }
 .tool-card.tasks::before { background: linear-gradient(90deg, var(--pink-light), transparent); }
 
+.tool-card.conjunctions { border-left-color: var(--purple); }
+.tool-card.conjunctions::before { background: linear-gradient(90deg, var(--purple-light), transparent); }
+
 .tool-icon {
   font-size: 2.2rem;
   flex-shrink: 0;
@@ -230,6 +237,7 @@ h1 {
   <!-- TABS -->
   <div class="tabs">
     <div class="tab active" data-cat="utilities" onclick="showTab('utilities')">🛠 Utilities</div>
+    <div class="tab" data-cat="ela" onclick="showTab('ela')">📖 ELA</div>
     <div class="tab" data-cat="math" onclick="showTab('math')">🔢 Math</div>
     <div class="tab" data-cat="arts" onclick="showTab('arts')">🎨 Arts</div>
     <div class="tab" data-cat="science" onclick="showTab('science')">🔬 Science</div>
@@ -252,6 +260,20 @@ h1 {
       <div class="tool-text">
         <h2>Monster Group Maker</h2>
         <p>Create balanced student groups with constraints, absence tracking, and drag-to-swap.</p>
+      </div>
+      <div class="tool-arrow">→</div>
+    </a>
+
+  </div>
+
+  <!-- ELA -->
+  <div class="tool-list" id="cat-ela">
+
+    <a href="conjunction-sorting-machine.html" class="tool-card conjunctions">
+      <div class="tool-icon">🧩</div>
+      <div class="tool-text">
+        <h2>Conjunction Sorting Machine</h2>
+        <p>Join two sentence parts with and, but, or so. Read aloud, with hints and your own sentences.</p>
       </div>
       <div class="tool-arrow">→</div>
     </a>
@@ -322,7 +344,7 @@ function showTab(cat) {
 
 (function () {
 
-  const icons = ["👾","👻","🐸","🦄","🎭","🎬","🎪","🪄","🐙","🎨","🐼","🎩","🦊","🌟","✨","🎲","🎵","🔬","🧪","🎸","🎯","🔢","✅"];
+  const icons = ["👾","👻","🐸","🦄","🎭","🎬","🎪","🪄","🐙","🎨","🐼","🎩","🦊","🌟","✨","🎲","🎵","🔬","🧪","🎸","🎯","🔢","✅","📖","🧩"];
 
   for (let i = 0; i < 16; i++) {
 
