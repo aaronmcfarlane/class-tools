@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Missing Terms</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#f7f2ee;--card:#fff;--text:#2a2420;--muted:#9e8e80;--shadow:0 4px 24px rgba(80,40,40,.10);
+--red:#c94040;--red-light:#fdeaea;--blue:#4a7fc1;--blue-light:#e6eefa;--orange:#e07c2a;--orange-light:#fef0e2;--green:#3a9e6f;--green-light:#e0f5ec;--key:#ede7e1;--key-down:#ddd3c8}
+html{height:100%;font-size:clamp(14px,2.3vmin,38px)}
+body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Nunito',system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.3;-webkit-user-select:none;user-select:none}
+.app{height:100%;display:flex;flex-direction:column;gap:.6rem;padding:.7rem 1.2rem 1rem;padding-top:calc(.7rem + env(safe-area-inset-top,0px));padding-bottom:calc(1rem + env(safe-area-inset-bottom,0px))}
+header{text-align:center;position:relative;flex-shrink:0}
+.eyebrow{font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:2px;color:var(--muted);margin-bottom:2px}
+h1{font-family:'Playfair Display',Georgia,serif;font-size:2rem;font-weight:900;line-height:1.1;margin:0}
+.tools{position:absolute;right:0;top:0;display:flex;gap:.5rem}
+.pill{background:var(--card);box-shadow:var(--shadow);border-radius:999px;padding:.5rem 1.1rem;font-weight:800;color:var(--text)}
+button{font:inherit;font-weight:800;border:0;cursor:pointer;touch-action:manipulation;transition:transform .1s,background .1s;color:var(--text)}
+button:active{transform:scale(.95)}
+.stats{display:flex;justify-content:center;gap:.6rem;font-size:.9rem}
+.stats span{background:var(--card);box-shadow:var(--shadow);border-radius:999px;padding:.2rem 1rem;font-weight:800;color:var(--muted)}
+.main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media (max-aspect-ratio:1/1){.main{grid-template-columns:1fr;grid-template-rows:1.4fr 1fr}}
+.card{background:var(--card);box-shadow:var(--shadow);border-radius:1.4rem;padding:1.1rem 1.3rem;display:flex;flex-direction:column;min-height:0;min-width:0}
+.story{font-size:1.35rem;font-weight:700}
+.eq{flex:1;display:flex;align-items:center;justify-content:center;font-size:4.2rem;font-weight:900;white-space:nowrap;gap:.35em}
+.box{display:inline-block;min-width:1.6em;text-align:center;background:var(--orange-light);border:.12rem dashed var(--orange);color:var(--orange);border-radius:.6rem;padding:0 .2em}
+.box.ok{background:var(--green-light);border:.12rem solid var(--green);color:var(--green)}
+.msg{min-height:1.6rem;font-size:1.2rem;font-weight:800;text-align:center}
+.msg.ok{color:var(--green)}.msg.no{color:var(--red)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:.5rem}
+.pad button{font-size:1.9rem;padding:.55rem 0;border-radius:1rem;background:var(--key)}
+.pad button:active{background:var(--key-down)}
+.pad .clear{background:var(--red-light);color:var(--red)}
+.pad .go{background:var(--green-light);color:var(--green)}
+.right{gap:.8rem}
+.bar{flex:1;display:flex;flex-direction:column;gap:.6rem;justify-content:center}
+.row{display:flex;gap:.6rem;flex:1;max-height:9rem}
+.seg{flex:1 1 0;display:flex;align-items:center;justify-content:center;font-size:2.6rem;font-weight:900;border-radius:1rem;min-width:3rem}
+.seg.w{background:var(--green-light);color:var(--green)}.seg.a{background:var(--blue-light);color:var(--blue)}.seg.b{background:var(--orange-light);color:var(--orange)}
+.seg.h{background:var(--bg);outline:.15rem dashed var(--muted);color:var(--muted)}
+.hintwrap{flex:1;display:flex;align-items:center;justify-content:center}
+.hintwrap button{font-size:1.5rem;padding:.8rem 1.6rem;border-radius:999px;background:var(--blue-light);color:var(--blue)}
+.fam{background:var(--green-light);border-radius:1rem;padding:.6rem 1rem}
+.fam small{display:block;color:var(--muted);font-size:.9rem;font-weight:700;margin-bottom:.2rem}
+.fam .l{display:grid;grid-template-columns:1fr 1fr;gap:.1rem 1rem}
+.fam .l div{font-size:1.5rem;font-weight:800;color:var(--green)}
+.hide{display:none!important}
+.ov{position:fixed;inset:0;background:rgba(42,36,32,.6);display:flex;align-items:center;justify-content:center;z-index:5}
+.panel{background:var(--card);border-radius:1.4rem;padding:1.4rem 1.8rem;max-width:90%;display:grid;gap:.8rem;font-size:1.15rem;font-weight:700}
+.panel strong{font-family:'Playfair Display',Georgia,serif;font-size:1.6rem}
+.panel label{display:flex;align-items:center;gap:.6rem}
+.panel input[type=checkbox]{width:1.3rem;height:1.3rem;accent-color:var(--blue)}
+.panel button{background:var(--green-light);color:var(--green);border-radius:999px;padding:.6rem 1rem;font-size:1.2rem}
+select{font:inherit;padding:.2rem .4rem;border-radius:.5rem;border:2px solid var(--key);background:var(--bg);color:var(--text)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="eyebrow">Mr. McFarlane · Grade 4</div>
+    <h1>Find the Missing Number</h1>
+    <div class="tools">
+      <button class="pill" id="fs" title="Full screen" aria-label="Full screen">⛶</button>
+      <button class="pill" id="gear" title="Teacher settings" aria-label="Teacher settings">⚙</button>
+    </div>
+  </header>
+  <div class="stats"><span id="score">Correct: 0</span><span id="streak">Streak: 0</span></div>
+  <div class="main">
+    <section class="card">
+      <div id="story" class="story"></div>
+      <div id="eq" class="eq"></div>
+      <div id="msg" class="msg" aria-live="polite"></div>
+      <div class="pad" id="pad"></div>
+    </section>
+    <section class="card right">
+      <div id="bar" class="bar"></div>
+      <div id="fam"></div>
+    </section>
+  </div>
+</div>
+<div class="ov hide" id="ov"><div class="panel">
+  <strong>Teacher settings</strong>
+  <label>Numbers up to
+    <select id="max"><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option><option value="100">100</option><option value="1000">1000</option></select>
+  </label>
+  <label><input type="checkbox" id="p_a2" checked> Addition, second addend missing (8 + ☐ = 15)</label>
+  <label><input type="checkbox" id="p_a1" checked> Addition, first addend missing (☐ + 7 = 15)</label>
+  <label><input type="checkbox" id="p_s2" checked> Subtraction, subtrahend missing (15 − ☐ = 8)</label>
+  <label><input type="checkbox" id="p_s1" checked> Subtraction, starting number missing (☐ − 7 = 8)</label>
+  <label><input type="checkbox" id="o_bar" checked> Show bar model</label>
+  <label><input type="checkbox" id="o_story" checked> Show story problem</label>
+  <button id="close">Done</button>
+</div></div>
+<script>
+(function(){
+var $=function(id){return document.getElementById(id)};
+var names=["Mia","Leo","Ava","Sam","Nora","Eli","Zoe","Omar"];
+var items=["stickers","marbles","cards","apples","pencils","shells","coins","stamps"];
+var q,ans="",score=0,streak=0,done=false,hinted=false,deck=[],deckKey="",seen={},note="";
+function rnd(a,b){return a+Math.floor(Math.random()*(b-a+1))}
+function enabled(){return ["a2","a1","s2","s1"].filter(function(k){return $("p_"+k).checked})}
+function gen(){
+  var M=+$("max").value,lo=M<=20?Math.min(5,M):Math.floor(M/5);
+  var pos=enabled();if(!pos.length){pos=["a2"];$("p_a2").checked=true}
+  var key=M+pos.join(),per=0,p,w,x,i,j,tmp;
+  for(i=lo;i<=M;i++)per+=i-1;
+  if(per*pos.length<=20000){
+    if(key!==deckKey||!deck.length){
+      note=key===deckKey?"You finished every problem in this set. Starting again in a new order.":"";
+      deck=[];deckKey=key;
+      pos.forEach(function(pp){for(var ww=lo;ww<=M;ww++)for(var xx=1;xx<ww;xx++)deck.push([pp,ww,xx])});
+      for(i=deck.length-1;i>0;i--){j=rnd(0,i);tmp=deck[i];deck[i]=deck[j];deck[j]=tmp}
+    }
+    var d=deck.pop();p=d[0];w=d[1];x=d[2];
+  }else{
+    if(key!==deckKey){deckKey=key;seen={}}
+    do{p=pos[rnd(0,pos.length-1)];w=rnd(lo,M);x=rnd(1,w-1)}while(seen[p+w+"-"+x]);
+    seen[p+w+"-"+x]=1;
+  }
+  var y=w-x;
+  var add=p[0]==="a",unk=p[1]==="1"?"a":"b";
+  q=add?{add:true,a:x,b:y,c:w}:{add:false,a:w,b:x,c:y};
+  q.unk=unk;q.n=names[rnd(0,names.length-1)];q.it=items[rnd(0,items.length-1)];
+  done=false;hinted=false;ans="";render();
+}
+function t(k){
+  if(q.unk!==k)return q[k];
+  if(done)return '<span class="box ok">'+q[k]+"</span>";
+  return '<span class="box">'+(ans===""?"?":ans)+"</span>";
+}
+function drawEq(){$("eq").innerHTML=t("a")+"<span>"+(q.add?"+":"−")+"</span>"+t("b")+"<span>=</span>"+q.c}
+function render(){
+  drawEq();
+  var n=q.n,it=q.it,s;
+  if(q.add)s=q.unk==="a"?n+" had some "+it+". "+n+" found "+q.b+" more. Now "+n+" has "+q.c+". How many did "+n+" start with?":n+" had "+q.a+" "+it+". "+n+" got some more. Now "+n+" has "+q.c+". How many more did "+n+" get?";
+  else s=q.unk==="a"?n+" had some "+it+". "+n+" gave away "+q.b+". Now "+n+" has "+q.c+". How many did "+n+" start with?":n+" had "+q.a+" "+it+". "+n+" gave some away. Now "+n+" has "+q.c+". How many did "+n+" give away?";
+  $("story").textContent=s;$("story").classList.toggle("hide",!$("o_story").checked);
+  drawBar();
+  $("msg").textContent=note;$("msg").className="msg";note="";$("fam").innerHTML="";
+  pad();
+}
+function seg(v,cls,hid){return '<div class="seg '+cls+(hid?" h":"")+'" style="flex-grow:'+Math.max(v,1)+'">'+(hid&&!done?"?":v)+"</div>"}
+function drawBar(){
+  var show=$("o_bar").checked||hinted;
+  if(!show){$("bar").innerHTML='<div class="hintwrap"><button id="hint">Show bar model</button></div>';$("hint").onclick=function(){hinted=true;drawBar()};return}
+  var w,p1,p2;
+  if(q.add){w=seg(q.c,"w",false);p1=seg(q.a,"a",q.unk==="a");p2=seg(q.b,"b",q.unk==="b")}
+  else{w=seg(q.a,"w",q.unk==="a");p1=seg(q.b,"a",q.unk==="b");p2=seg(q.c,"b",false)}
+  $("bar").innerHTML='<div class="row">'+w+'</div><div class="row">'+p1+p2+"</div>";
+}
+function pad(){
+  var k=["7","8","9","4","5","6","1","2","3","⌫","0",done?"Next →":"Check"],h="";
+  k.forEach(function(x,i){h+='<button data-k="'+x+'"'+(i===11?' class="go"':(x==="⌫"?' class="clear"':""))+">"+x+"</button>"});
+  $("pad").innerHTML=h;
+}
+function press(k){
+  if(k==="Next →"){gen();return}
+  if(done)return;
+  if(k==="Check"){check();return}
+  if(k==="⌫"){ans=ans.slice(0,-1)}else if(ans.length<4){ans=ans==="0"?k:ans+k}
+  drawEq();
+}
+function check(){
+  if(ans==="")return;
+  if(+ans===q[q.unk]){
+    done=true;score++;streak++;
+    $("msg").textContent="Yes! "+q[q.unk]+" is the missing number.";$("msg").className="msg ok";
+    var W=q.add?q.c:q.a,P=q.add?q.a:q.b,Q=q.add?q.b:q.c,l=[P+" + "+Q+" = "+W];
+    if(P!==Q)l.push(Q+" + "+P+" = "+W);
+    l.push(W+" − "+P+" = "+Q);if(P!==Q)l.push(W+" − "+Q+" = "+P);
+    $("fam").innerHTML='<div class="fam"><small>Fact family: the same three numbers ('+P+", "+Q+", "+W+')</small><div class="l">'+l.map(function(e){return"<div>"+e+"</div>"}).join("")+"</div></div>";
+    hinted=true;drawBar();drawEq();pad();
+  }else{
+    streak=0;ans="";drawEq();$("msg").textContent="Not quite. Try again!";$("msg").className="msg no";
+  }
+  $("score").textContent="Correct: "+score;$("streak").textContent="Streak: "+streak;
+}
+$("pad").addEventListener("click",function(e){var b=e.target.closest("button");if(b)press(b.getAttribute("data-k"))});
+document.addEventListener("keydown",function(e){
+  if(!$("ov").classList.contains("hide"))return;
+  if(/^[0-9]$/.test(e.key))press(e.key);
+  else if(e.key==="Backspace")press("⌫");
+  else if(e.key==="Enter")press(done?"Next →":"Check");
+});
+$("gear").onclick=function(){$("ov").classList.remove("hide")};
+$("close").onclick=function(){$("ov").classList.add("hide")};
+$("fs").onclick=function(){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}catch(e){}};
+["max","p_a1","p_a2","p_s1","p_s2"].forEach(function(id){$(id).onchange=gen});
+["o_bar","o_story"].forEach(function(id){$(id).onchange=function(){drawBar();$("story").classList.toggle("hide",!$("o_story").checked)}});
+gen();
+})();
+</script>
+</body>
+</html>
