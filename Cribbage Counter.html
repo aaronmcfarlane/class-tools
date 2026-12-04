@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cribbage Counter</title>
+<style>
+:root{--bg:#e6d5b3;--fg:#2b2418;--panel:#faf4e4;--bd:#c4ae80;--acc:#1f6f5c;--hl:#f5b700;--fx:#2563eb;--mut:#6b7280;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#2e261b;--fg:#f1e8d6;--panel:#3a3023;--bd:#5b4b34;--acc:#b8742a;--mut:#c3b49a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#2e261b;--fg:#f1e8d6;--panel:#3a3023;--bd:#5b4b34;--acc:#b8742a;--mut:#c3b49a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:clamp(16px,1.5vw,22px)}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 18px}
+h1{margin:0;font-size:1.5em}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:8px 16px;font-weight:600}
+.btn.alt{background:var(--panel);color:var(--fg);border:2px solid var(--bd)}
+.btn:disabled{opacity:.4;cursor:default}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 18px 8px}
+.chip{display:inline-flex;gap:6px;align-items:center;background:var(--panel);border:2px solid var(--bd);border-radius:999px;padding:5px 14px;cursor:pointer;user-select:none}
+.chip input{width:1.1em;height:1.1em;accent-color:var(--acc)}
+.lbl{color:var(--mut);font-weight:600}
+#cards{--n:6;--cw:min(calc((100cqw - 36px - var(--n)*1.2cqw)/var(--n)),34vh);display:flex;flex-wrap:wrap;gap:1.2cqw;padding:12px 18px;align-items:flex-end}
+#cards.hand{--n:6.6}
+main{container-type:inline-size}
+.card.dealt{animation:deal .55s cubic-bezier(.2,.8,.3,1) both;animation-delay:calc(var(--i)*.13s)}
+@keyframes deal{from{opacity:0;transform:translate(-40cqw,-30vh) rotate(-40deg) scale(.35)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.card.dealt{animation:none}}
+.card{width:var(--cw);aspect-ratio:5/7;background:linear-gradient(160deg,#fff,#f6f1e6);color:#1a1a1a;border:2px solid #b9b2a2;border-radius:10px;position:relative;padding:0;container-type:inline-size;font-weight:700;line-height:1;transition:transform .12s;box-shadow:0 3px 8px rgba(0,0,0,.25);overflow:hidden}
+.card.red{color:#c62828}
+.card.out{opacity:.4;filter:grayscale(.7)}
+.cn{position:absolute;display:flex;flex-direction:column;align-items:center;font-size:19cqw;line-height:1.05}
+.cn span+span{font-size:.85em}
+.cn.tl{top:5cqw;left:6cqw}.cn.br{bottom:5cqw;right:6cqw;transform:rotate(180deg)}
+.pip{position:absolute;font-size:25cqw;transform:translate(-50%,-50%);line-height:1}
+.pip.f{transform:translate(-50%,-50%) rotate(180deg)}
+.pip.big{font-size:58cqw}
+.face{position:absolute;inset:14cqw 26cqw;border:2px solid currentColor;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:38cqw;background:rgba(0,0,0,.04)}
+.face i{font-style:normal;font-size:.6em}
+#wrap{display:flex;align-items:flex-start}main{flex:1;min-width:0}
+#side{width:clamp(180px,18vw,280px);margin:12px 18px 0 0;background:var(--panel);border:2px solid var(--bd);border-radius:14px;padding:14px;position:sticky;top:12px}#side[hidden]{display:none}
+.pr{font-size:1.7em;font-weight:700;margin:10px 0;text-align:center}
+@media(max-width:700px){#wrap{flex-direction:column}#side{width:auto;margin:0 18px 18px}}
+.card.hl{border-color:var(--hl);box-shadow:0 0 0 6px var(--hl);transform:translateY(-10px)}
+.card.fx:not(.hl){border-color:var(--fx);box-shadow:0 0 0 6px var(--fx)}
+.card.fx.hl{box-shadow:0 0 0 6px var(--hl),0 0 0 12px var(--fx)}
+.card.back{background:repeating-linear-gradient(45deg,#8a2f3a,#8a2f3a 8px,#a63f4b 8px,#a63f4b 16px);border-color:#fff;cursor:default;display:flex;align-items:center;justify-content:center;text-align:center}
+.card.small{width:calc(var(--cw)*.55);font-size:1em}
+.card.cut{font-size:clamp(14px,1.6vw,22px);color:#fff;cursor:pointer}
+.grp{display:flex;flex-direction:column;gap:4px}
+#info{padding:2px 18px 8px;min-height:2em;font-weight:600}
+#panel{margin:0 18px 18px;background:var(--panel);border:2px solid var(--bd);border-radius:14px;padding:12px 16px}
+h2{margin:0 0 8px;font-size:1.2em}h3{margin:14px 0 6px;font-size:1.05em}
+.tot{background:var(--acc);color:#fff;border-radius:8px;padding:0 10px}
+.mut{color:var(--mut);margin:4px 0}
+.list{display:flex;flex-wrap:wrap;gap:8px}
+.it{background:var(--bg);color:var(--fg);border:2px solid var(--bd);border-left-width:8px;border-radius:8px;padding:5px 10px;text-align:left}
+.it b{margin-left:8px;color:var(--acc)}
+.it.on{outline:3px solid var(--fx)}
+.t-15{border-left-color:#e67e22}.t-pair{border-left-color:#8e44ad}.t-run{border-left-color:#2980b9}.t-flush{border-left-color:#16a085}.t-nobs{border-left-color:#c0392b}
+</style></head><body>
+<div id="wrap"><main><header><h1>🃏 Cribbage Counter</h1>
+<div><button class="btn" id="deal">New deal</button> <button class="btn alt" id="fs">⛶ Full screen</button></div></header>
+<div class="bar"><span class="lbl">Counting rules:</span>
+<label class="chip"><input type="checkbox" id="r_15" checked>Fifteens</label>
+<label class="chip"><input type="checkbox" id="r_pair" checked>Pairs</label>
+<label class="chip"><input type="checkbox" id="r_run" checked>Runs</label>
+<label class="chip"><input type="checkbox" id="r_flush" checked>Flush</label>
+<label class="chip"><input type="checkbox" id="r_nobs" checked>Nobs</label></div>
+<div class="bar"><span class="lbl">Helpers:</span>
+<label class="chip"><input type="checkbox" id="show15">Show all the 15s</label>
+<button class="btn alt" id="hint">💡 Best discard</button>
+<button class="btn" id="discard">Discard the other 2 to crib</button>
+<button class="btn alt" id="clear">Clear highlights</button></div>
+<div id="cards"></div><div id="info"></div><div id="panel"></div></main></div>
+<script>
+const R=['A','2','3','4','5','6','7','8','9','10','J','Q','K'],S=['♠','♥','♦','♣'];
+const $=id=>document.getElementById(id),on=k=>$('r_'+k).checked;
+const val=c=>Math.min(c.r+1,10),nm=c=>R[c.r]+S[c.s];
+let st;
+function deal(){const d=[];for(let s=0;s<4;s++)for(let r=0;r<13;r++)d.push({r,s});
+for(let i=51;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
+st={six:d.slice(0,6).map((c,i)=>({...c,id:i})),starter:{...d[6],id:6},phase:'six',kept:[],crib:[],cut:false,hl:new Set(),fx:new Set(),msg:'',anim:true};render();st.anim=false}
+function fifteens(cs){const o=[],n=cs.length;for(let m=1;m<1<<n;m++){const p=cs.filter((_,i)=>m>>i&1);if(p.reduce((a,c)=>a+val(c),0)===15)o.push({t:'15',ids:p.map(c=>c.id),pts:2,txt:p.map(nm).join(' + ')})}return o}
+function score(cs,sc){const all=sc?cs.concat([sc]):cs,n=all.length,items=[];
+if(on('15'))items.push(...fifteens(all));
+if(on('pair'))for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(all[i].r===all[j].r)items.push({t:'pair',ids:[all[i].id,all[j].id],pts:2,txt:nm(all[i])+' & '+nm(all[j])});
+if(on('run'))for(let z=n;z>=3;z--){const f=[];for(let m=1;m<1<<n;m++){const p=all.filter((_,i)=>m>>i&1);if(p.length!==z)continue;const r=p.map(c=>c.r);if(new Set(r).size===z&&Math.max(...r)-Math.min(...r)===z-1)f.push({t:'run',ids:p.map(c=>c.id),pts:z,txt:p.slice().sort((a,b)=>a.r-b.r).map(nm).join(' – ')})}if(f.length){items.push(...f);break}}
+if(on('flush')&&cs.length===4&&cs.every(c=>c.s===cs[0].s)){const w=sc&&sc.s===cs[0].s;items.push({t:'flush',ids:(w?all:cs).map(c=>c.id),pts:w?5:4,txt:(w?'5':'4')+' cards, all '+S[cs[0].s]})}
+if(on('nobs')&&sc){const j=cs.find(c=>c.r===10&&c.s===sc.s);if(j)items.push({t:'nobs',ids:[j.id],pts:1,txt:'Jack matches the cut card’s suit'})}
+return{items,total:items.reduce((a,i)=>a+i.pts,0)}}
+const PL={2:[[1,0],[1,6]],3:[[1,0],[1,3],[1,6]],4:[[0,0],[2,0],[0,6],[2,6]],5:[[0,0],[2,0],[1,3],[0,6],[2,6]],6:[[0,0],[2,0],[0,3],[2,3],[0,6],[2,6]],7:[[0,0],[2,0],[1,1.5],[0,3],[2,3],[0,6],[2,6]],8:[[0,0],[2,0],[1,1.5],[0,3],[2,3],[1,4.5],[0,6],[2,6]],9:[[0,0],[2,0],[0,2],[2,2],[1,3],[0,4],[2,4],[0,6],[2,6]],10:[[0,0],[2,0],[1,1],[0,2],[2,2],[0,4],[2,4],[1,5],[0,6],[2,6]]};
+const cardH=c=>{const n=c.r+1,su=S[c.s],cn=`<span>${R[c.r]}</span><span>${su}</span>`;
+const mid=n>10?`<div class="face">${R[c.r]}<i>${su}</i></div>`:n===1?`<span class="pip big" style="left:50%;top:50%">${su}</span>`:PL[n].map(([x,y])=>`<span class="pip${y>3?' f':''}" style="left:${32+x*18}%;top:${22+y*9.67}%">${su}</span>`).join('');
+const out=st.phase==='six'&&st.hl.size===4&&!st.hl.has(c.id);
+return `<button class="card ${c.s===1||c.s===2?'red':''} ${st.hl.has(c.id)?'hl':''} ${st.fx.has(c.id)?'fx':''} ${out?'out':''} ${st.anim&&c.id<6?'dealt':''}" data-id="${c.id}" style="--i:${c.id}"><div class="cn tl">${cn}</div>${mid}<div class="cn br">${cn}</div></button>`};
+const list=its=>its.length?`<div class="list">${its.map(i=>`<button class="it t-${i.t} ${i.ids.every(x=>st.fx.has(x))&&st.fx.size===i.ids.length?'on':''}" data-ids="${i.ids}">${i.txt}<b>+${i.pts}</b></button>`).join('')}</div>`:'<p class="mut">No points from these rules yet.</p>';
+function visible(){return st.phase==='six'?st.six:st.kept.concat(st.cut?[st.starter]:[])}
+function render(){const six=st.phase==='six';let h='';
+if(six)h=st.six.map(c=>cardH(c)).join('');
+else{h=`<div class="grp"><span class="lbl">Your hand</span><div style="display:flex;gap:1.2cqw">${st.kept.map(c=>cardH(c)).join('')}</div></div>`;
+h+=`<div class="grp"><span class="lbl">Cut card</span>${st.cut?cardH(st.starter):'<button class="card back cut" id="cut">Tap to cut</button>'}</div>`;
+h+=`<div class="grp"><span class="lbl">Crib</span><div style="display:flex;gap:8px">${st.crib.map(()=>'<div class="card back small"></div>').join('')}</div></div>`}
+$('cards').innerHTML=h;$('cards').className=six?'':'hand';
+const vis=visible().filter(c=>st.hl.has(c.id));
+$('info').textContent=st.msg||(vis.length?'Highlighted: '+vis.map(val).join(' + ')+' = '+vis.reduce((a,c)=>a+val(c),0)+(vis.reduce((a,c)=>a+val(c),0)===15?'  ✓ That’s a 15!':''):'');
+let p='';
+if(six){if(st.hl.size===4){const k=st.six.filter(c=>st.hl.has(c.id)),r=score(k,null);p+=`<h2>If you keep the highlighted four, your hand scores <span class="tot">${r.total}</span></h2>`+list(r.items)}
+else p+='<p class="mut">Tap the 4 cards you want to keep, then discard the other 2. Try “Best discard” for a hint.</p>'}
+else{const r=score(st.kept,st.cut?st.starter:null);p+=`<h2>Hand score: <span class="tot">${r.total}</span></h2>`+(st.cut?'':'<p class="mut">Cut a card to count the cut card, flush and nobs.</p>')+list(r.items)}
+if($('show15').checked){const f=fifteens(visible());p+=`<h3>All the 15s (${f.length})</h3>`+list(f)}
+$('panel').innerHTML=p;
+$('discard').disabled=!(six&&st.hl.size===4);$('hint').disabled=!six}
+function setHl(fn){fn(st.hl);st.fx=new Set();st.msg='';render()}
+$('cards').onclick=e=>{const b=e.target.closest('.card');if(e.target.id==='cut'){st.cut=true;st.hl=new Set();st.fx=new Set();return render()}
+if(!b||b.dataset.id==null)return;const id=+b.dataset.id;setHl(h=>h.has(id)?h.delete(id):h.add(id))};
+$('panel').onclick=e=>{const b=e.target.closest('.it');if(!b)return;const ids=b.dataset.ids.split(',').map(Number);
+const same=ids.length===st.fx.size&&ids.every(x=>st.fx.has(x));st.fx=same?new Set():new Set(ids);render()};
+$('deal').onclick=deal;
+$('clear').onclick=()=>{st.hl=new Set();st.fx=new Set();st.msg='';render()};
+$('discard').onclick=()=>{st.crib=st.six.filter(c=>!st.hl.has(c.id));st.kept=st.six.filter(c=>st.hl.has(c.id));st.phase='hand';st.hl=new Set();st.fx=new Set();st.msg='';render()};
+$('hint').onclick=()=>{let best=-1,bp=[],ties=0;for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){const t=score(st.six.filter((_,k)=>k!==i&&k!==j),null).total;if(t>best){best=t;bp=[i,j];ties=0}else if(t===best)ties++}
+st.hl=new Set(st.six.map(c=>c.id).filter((_,k)=>k!==bp[0]&&k!==bp[1]));st.fx=new Set();st.msg='Best: keep the highlighted four, worth '+best+' points'+(ties?' ('+ties+' other discard'+(ties>1?'s':'')+' tie).':'.');render()};
+$('show15').onchange=render;
+['15','pair','run','flush','nobs'].forEach(k=>$('r_'+k).onchange=()=>{st.fx=new Set();render()});
+$('fs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
+deal();
+</script></body></html>
