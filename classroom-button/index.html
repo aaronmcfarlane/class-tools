@@ -82,9 +82,23 @@ import { getFirestore, collection, doc, onSnapshot, addDoc, updateDoc, deleteDoc
 import { GENERATORS, makeSlip } from "./generators.js";
 
 // Paste your config from Firebase console → Project settings → Your apps.
-const firebaseConfig = { apiKey: "", authDomain: "", projectId: "", appId: "" };
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+  // TODO: Add SDKs for Firebase products that you want to use
+  // https://firebase.google.com/docs/web/setup#available-libraries
 
-const app = initializeApp(firebaseConfig);
+  // Your web app's Firebase configuration
+  const firebaseConfig = {
+    apiKey: "AIzaSyCgp0dk23ooDCUk0ovdw-eU4BlTiX0PO3o",
+    authDomain: "classroom-button-ca177.firebaseapp.com",
+    projectId: "classroom-button-ca177",
+    storageBucket: "classroom-button-ca177.firebasestorage.app",
+    messagingSenderId: "471153509064",
+    appId: "1:471153509064:web:a42650e2dacc2647241bfd"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
 const auth = getAuth(app), db = getFirestore(app);
 const $ = (id) => document.getElementById(id);
 let activities = [], unsub = null;
