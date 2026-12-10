@@ -62,6 +62,38 @@ export const GENERATORS = {
     const pts = Array.from({ length: (s.curves || 2) * 3 + 1 }, () => [rand(40, 536), rand(20, 340)]);
     return { title: s.title || "Turn this squiggle into a drawing!", lines: [], answers: [], pic: { kind: "squiggle", pts } };
   },
+  // items: messages to encode; settings: { shift, title }
+  code: (s, items) => {
+    const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", msg = pick(items).toUpperCase(), k = s.shift || rand(1, 5);
+    const enc = (ch) => (A.includes(ch) ? A[(A.indexOf(ch) + k) % 26] : ch), spaced = (t) => t.split("").join(" ");
+    const half = (h) => ["Code: " + spaced([...h].map(enc).join("")), "Real: " + spaced(h)];
+    return { title: s.title || "Crack the secret code!", lines: [...half(A.slice(0, 13)), ...half(A.slice(13)), [...msg].map(enc).join("")], answers: [msg] };
+  },
+  // settings: { rows, maxBase, hidden, title } — each brick is the sum of the two below it
+  pyramid: (s) => {
+    const n = s.rows || 4, rows = [Array.from({ length: n }, () => rand(1, s.maxBase || 9))];
+    while (rows[0].length > 1) rows.unshift(rows[0].slice(1).map((v, i) => v + rows[0][i]));
+    const show = rows.map((r) => r.map(() => true)), target = s.hidden || Math.floor((n * (n + 1)) / 2 * 0.6);
+    let hidden = 0;
+    for (const [r, i] of shuffled(rows.flatMap((row, r) => row.map((_, i) => [r, i])))) {
+      if (hidden >= target) break;
+      show[r][i] = false;
+      if (pyramidSolvable(show)) hidden++; else show[r][i] = true;   // only hide bricks kids can still work out
+    }
+    return { title: s.title || "Each brick is the sum of the two bricks below it. Fill in the missing bricks!", lines: [],
+      answers: rows.map((r) => r.join("  ")), pic: { kind: "pyramid", rows: rows.map((r, ri) => r.map((v, i) => (show[ri][i] ? v : 0))) } };
+  },
+  // settings: { max, title } — an L-shape on a grid
+  area: (s) => {
+    const w = rand(4, s.max || 8), h = rand(3, Math.min(6, s.max || 8)), nw = rand(1, w - 2), nh = rand(1, h - 1);
+    return { title: s.title || "Find the area and perimeter. Each square is 1 unit.", lines: ["Area = ______ square units", "Perimeter = ______ units"],
+      answers: [`Area: ${w * h - nw * nh} square units`, `Perimeter: ${2 * (w + h)} units`], pic: { kind: "area", w, h, nw, nh } };
+  },
+  // settings: { minParts, maxParts, title }
+  fraction: (s) => {
+    const d = rand(s.minParts || 3, s.maxParts || 10), n = rand(1, d - 1);
+    return { title: s.title || `Shade ${n}/${d} of the shape.`, lines: [], answers: [], pic: { kind: "fraction", d, shape: d <= 8 && Math.random() < 0.5 ? "circle" : "bar" } };
+  },
   // items: ["a prompt", ...] or [{ "q": "question", "a": "answer" }, ...]
   bank: (s, items) => {
     const it = pick(items);
@@ -125,7 +157,56 @@ export function drawPicture(ctx, pic, x, y, width, font = "sans-serif") {
     ctx.stroke();
     return 34 + h * cell + 40;
   }
+  if (pic.kind === "pyramid") {
+    const n = pic.rows.length, bw = Math.floor(Math.min(110, width / n)), bh = 60;
+    ctx.lineWidth = 3; ctx.font = `bold 30px ${font}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    pic.rows.forEach((row, r) => row.forEach((v, i) => {
+      const bx = x + (width - row.length * bw) / 2 + i * bw, by = y + 4 + r * bh;
+      ctx.strokeRect(bx, by, bw, bh);
+      if (v) ctx.fillText(String(v), bx + bw / 2, by + bh / 2 + 2);
+    }));
+    return n * bh + 12;
+  }
+  if (pic.kind === "area") {
+    const { w, h, nw, nh } = pic, cell = Math.floor(Math.min(56, width / (w + 2))), x0 = Math.round(x + (width - cell * (w + 2)) / 2);
+    ctx.lineWidth = 1; ctx.beginPath();
+    for (let i = 0; i <= w + 2; i++) { ctx.moveTo(x0 + i * cell, y); ctx.lineTo(x0 + i * cell, y + (h + 2) * cell); }
+    for (let j = 0; j <= h + 2; j++) { ctx.moveTo(x0, y + j * cell); ctx.lineTo(x0 + (w + 2) * cell, y + j * cell); }
+    ctx.stroke();
+    const P = (px, py) => [x0 + (px + 1) * cell, y + (py + 1) * cell];
+    ctx.lineWidth = 6; ctx.beginPath();
+    [[0, 0], [w - nw, 0], [w - nw, nh], [w, nh], [w, h], [0, h]].forEach(([px, py], i) => (i ? ctx.lineTo(...P(px, py)) : ctx.moveTo(...P(px, py))));
+    ctx.closePath(); ctx.stroke();
+    return (h + 2) * cell + 4;
+  }
+  if (pic.kind === "fraction") {
+    const { d } = pic;
+    ctx.lineWidth = 4; ctx.beginPath();
+    if (pic.shape === "circle") {
+      const r = 150, cx = x + width / 2, cy = y + r + 6;
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      for (let i = 0; i < d; i++) { const t = -Math.PI / 2 + (i * 2 * Math.PI) / d; ctx.moveTo(cx, cy); ctx.lineTo(cx + r * Math.cos(t), cy + r * Math.sin(t)); }
+      ctx.stroke(); return 2 * r + 14;
+    }
+    const bw = width - 20;
+    ctx.rect(x + 10, y + 4, bw, 110);
+    for (let i = 1; i < d; i++) { ctx.moveTo(x + 10 + (i * bw) / d, y + 4); ctx.lineTo(x + 10 + (i * bw) / d, y + 114); }
+    ctx.stroke(); return 122;
+  }
   return 0;
+}
+
+// True if kids could fill every brick using "two known bricks give the third".
+function pyramidSolvable(show) {
+  const k = show.map((r) => [...r]);
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (let r = 0; r < k.length - 1; r++) for (let i = 0; i <= r; i++) {
+      const t = [[r, i], [r + 1, i], [r + 1, i + 1]];
+      if (t.filter(([a, b]) => k[a][b]).length === 2) { t.forEach(([a, b]) => (k[a][b] = true)); changed = true; }
+    }
+  }
+  return k.every((r) => r.every(Boolean));
 }
 
 export function drawGrid(ctx, grid, x, y, width, font = "sans-serif") {
