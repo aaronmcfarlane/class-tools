@@ -45,7 +45,10 @@ textarea{min-height:120px;font:15px/1.4 "Courier Prime",monospace}
 <body>
 <header>
   <h1>Fast Finisher Printer</h1>
-  <button id="authBtn" class="ghost">Sign in</button>
+  <div style="display:flex;align-items:center;gap:16px">
+    <span id="who" style="color:var(--muted)"></span>
+    <button id="authBtn" class="ghost">Sign in</button>
+  </div>
 </header>
 <main id="app" hidden>
   <div>
@@ -114,6 +117,7 @@ $("authBtn").onclick = async () => {
 
 onAuthStateChanged(auth, (user) => {
   $("authBtn").textContent = user ? "Sign out" : "Sign in";
+  $("who").textContent = user ? `Signed in as ${user.email}` : "";
   $("app").hidden = !user; $("signedOut").hidden = !!user;
   if (unsub) { unsub(); unsub = null; }
   if (user) unsub = onSnapshot(collection(db, "activities"), (snap) => {
