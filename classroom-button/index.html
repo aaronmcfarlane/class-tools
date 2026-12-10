@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fast Finisher Printer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Courier+Prime:wght@400;700&display=swap">
+<style>
+:root{--bg:#EAF2F8;--surface:#FFFFFF;--ink:#1D2B3A;--muted:#5A6B7C;--red:#D8343A;--green:#2E8B57;--line:#C9D8E4;--paper:#FFFFFF;--thermal:#2B2B2B;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#15202B;--surface:#1E2C3A;--ink:#E6EEF5;--muted:#9FB2C3;--line:#2F4357;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:20px 32px;border-bottom:2px solid var(--line)}
+h1{margin:0;font-size:1.6rem}
+h2{font-size:1.2rem;margin:0 0 12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:32px;padding:32px;max-width:1200px;margin:auto}
+@media (max-width:860px){main{grid-template-columns:1fr}}
+section{margin-bottom:32px}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 20px;min-height:52px;cursor:pointer;background:var(--ink);color:var(--bg)}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button.big{background:var(--red);color:#fff;width:100%;font-size:1.2rem}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,textarea,select{font:inherit;color:var(--ink);background:var(--surface);border:2px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{min-height:120px;font:15px/1.4 "Courier Prime",monospace}
+.act{display:flex;align-items:center;gap:16px;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:12px}
+.act.on{border-color:var(--green)}
+.act .name{flex:1;font-weight:700}
+.act .type{display:block;font-weight:400;color:var(--muted);font-size:.9rem}
+.switch{width:76px;height:44px;border-radius:22px;padding:0;background:var(--line);position:relative}
+.switch::after{content:"";position:absolute;top:5px;left:5px;width:34px;height:34px;border-radius:50%;background:#fff;transition:left .15s}
+.switch[aria-checked=true]{background:var(--green)}
+.switch[aria-checked=true]::after{left:37px}
+.row{display:flex;gap:12px;margin-top:12px}
+.slip{background:var(--paper);color:var(--thermal);font:16px/1.45 "Courier Prime",monospace;padding:24px 20px 32px;margin-bottom:20px;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),95% 100%,90% calc(100% - 8px),85% 100%,80% calc(100% - 8px),75% 100%,70% calc(100% - 8px),65% 100%,60% calc(100% - 8px),55% 100%,50% calc(100% - 8px),45% 100%,40% calc(100% - 8px),35% 100%,30% calc(100% - 8px),25% 100%,20% calc(100% - 8px),15% 100%,10% calc(100% - 8px),5% 100%,0 calc(100% - 8px));
+  box-shadow:0 2px 0 var(--line)}
+.slip h3{margin:0 0 12px;font-size:1.1rem;text-align:center}
+.slip .ans{transform:rotate(180deg);border-top:1px dashed var(--thermal);margin-top:16px;padding-top:8px;font-size:.9rem}
+.slip .code{text-align:center;margin-top:12px;font-size:.85rem}
+.msg{color:var(--muted);min-height:1.5em}
+.empty{color:var(--muted);border:2px dashed var(--line);border-radius:14px;padding:20px}
+@media (prefers-reduced-motion:reduce){.switch::after{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fast Finisher Printer</h1>
+  <button id="authBtn" class="ghost">Sign in</button>
+</header>
+<main id="app" hidden>
+  <div>
+    <section>
+      <h2>Activities</h2>
+      <div id="list"></div>
+    </section>
+    <section>
+      <h2>Add an activity</h2>
+      <p class="msg">Paste the activity file Claude gave you.</p>
+      <textarea id="importBox" aria-label="Activity file"></textarea>
+      <div class="row"><button id="importBtn">Add activity</button></div>
+      <p id="importMsg" class="msg" role="status"></p>
+    </section>
+  </div>
+  <aside>
+    <div id="slip" class="slip" aria-live="polite"><p>Tap “Preview” on an activity to see a sample slip.</p></div>
+    <h2>Print now</h2>
+    <select id="printWhich" aria-label="Activity to print"></select>
+    <div class="row"><input id="printCount" type="number" min="1" max="40" value="1" aria-label="Number of slips"></div>
+    <div class="row"><button id="printBtn" class="big">Print slips</button></div>
+    <p id="printMsg" class="msg" role="status"></p>
+    <h2>Check an answer</h2>
+    <div class="row"><input id="codeBox" placeholder="Slip code, e.g. M-4821" aria-label="Slip code"><button id="codeBtn">Look up</button></div>
+    <p id="codeMsg" class="msg" role="status"></p>
+  </aside>
+</main>
+<p id="signedOut" class="empty" style="margin:32px">Sign in with your teacher Google account to manage activities.</p>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, doc, onSnapshot, addDoc, updateDoc, deleteDoc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { GENERATORS, makeSlip } from "./generators.js";
+
+// Paste your config from Firebase console → Project settings → Your apps.
+const firebaseConfig = { apiKey: "", authDomain: "", projectId: "", appId: "" };
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app), db = getFirestore(app);
+const $ = (id) => document.getElementById(id);
+let activities = [], unsub = null;
+
+$("authBtn").onclick = async () => {
+  if (auth.currentUser) return signOut(auth);
+  const p = new GoogleAuthProvider();
+  try { await signInWithPopup(auth, p); } catch { await signInWithRedirect(auth, p); }
+};
+
+onAuthStateChanged(auth, (user) => {
+  $("authBtn").textContent = user ? "Sign out" : "Sign in";
+  $("app").hidden = !user; $("signedOut").hidden = !!user;
+  if (unsub) { unsub(); unsub = null; }
+  if (user) unsub = onSnapshot(collection(db, "activities"), (snap) => {
+    activities = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    render();
+  }, (e) => { $("signedOut").hidden = false; $("signedOut").textContent = "This account can’t open the activities. Check the email in your Firestore rules."; });
+});
+
+function render() {
+  const list = $("list"); list.replaceChildren();
+  if (!activities.length) {
+    const p = document.createElement("p"); p.className = "empty";
+    p.textContent = "No activities yet. Paste one below to get started.";
+    list.append(p);
+  }
+  for (const a of activities) {
+    const row = document.createElement("div"); row.className = "act" + (a.enabled ? " on" : "");
+    const name = document.createElement("div"); name.className = "name"; name.textContent = a.name;
+    const type = document.createElement("span"); type.className = "type";
+    type.textContent = a.type === "bank" ? `${(a.items || []).length} prompts` : "Generated problems";
+    name.append(type);
+    const sw = document.createElement("button"); sw.className = "switch";
+    sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", !!a.enabled);
+    sw.setAttribute("aria-label", `${a.name} on the button`);
+    sw.onclick = () => updateDoc(doc(db, "activities", a.id), { enabled: !a.enabled });
+    const prev = document.createElement("button"); prev.className = "ghost"; prev.textContent = "Preview";
+    prev.onclick = () => showSlip(a);
+    const del = document.createElement("button"); del.className = "ghost"; del.textContent = "Delete";
+    del.onclick = () => { if (del.dataset.armed) deleteDoc(doc(db, "activities", a.id)); else { del.dataset.armed = 1; del.textContent = "Tap to confirm"; } };
+    row.append(name, sw, prev, del); list.append(row);
+  }
+  const sel = $("printWhich"); sel.replaceChildren(new Option("Random from activities that are on", ""));
+  for (const a of activities) sel.append(new Option(a.name, a.id));
+}
+
+function showSlip(a) {
+  const s = makeSlip(a), box = $("slip"); box.replaceChildren();
+  const add = (tag, text, cls) => { const el = document.createElement(tag); el.textContent = text; if (cls) el.className = cls; box.append(el); return el; };
+  if (s.title) add("h3", s.title);
+  for (const l of s.lines) add("div", l);
+  if (s.answers.length) add("div", "Answers: " + s.answers.join("   "), "ans");
+  add("div", s.code, "code");
+}
+
+$("importBtn").onclick = async () => {
+  const msg = $("importMsg");
+  try {
+    const a = JSON.parse($("importBox").value);
+    if (!a.name || !GENERATORS[a.type]) throw new Error("The file needs a name and a known type.");
+    if (a.type === "bank" && !a.items?.length) throw new Error("A prompt bank needs at least one prompt in “items”.");
+    await addDoc(collection(db, "activities"), { ...a, enabled: false, createdAt: serverTimestamp() });
+    $("importBox").value = ""; msg.textContent = `Added “${a.name}”. Switch it on to use it.`;
+  } catch (e) { msg.textContent = e instanceof SyntaxError ? "That isn’t a valid activity file. Copy the whole block from Claude and try again." : e.message; }
+};
+
+$("printBtn").onclick = async () => {
+  const count = Math.min(40, Math.max(1, +$("printCount").value || 1));
+  const activityId = $("printWhich").value || null;
+  if (!activityId && !activities.some((a) => a.enabled)) return $("printMsg").textContent = "Switch on at least one activity first.";
+  await addDoc(collection(db, "jobs"), { activityId, count, status: "pending", createdAt: serverTimestamp() });
+  $("printMsg").textContent = `Sent ${count} slip${count > 1 ? "s" : ""} to the printer.`;
+};
+
+$("codeBtn").onclick = async () => {
+  const code = $("codeBox").value.trim().toUpperCase();
+  if (!code) return;
+  const snap = await getDoc(doc(db, "slips", code));
+  $("codeMsg").textContent = snap.exists() ? `${snap.data().activityName}: ${snap.data().answers.join("   ") || "No answers on this slip."}` : `No slip found with code ${code}.`;
+};
+</script>
+</body>
+</html>
