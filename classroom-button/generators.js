@@ -39,10 +39,34 @@ export const GENERATORS = {
       for (let c = 0; c < n; c++) row += sol[r * n + c] + ((c + 1) % bc === 0 && c < n - 1 ? " " : "");
       answers.push(row);
     }
-    return { title: s.title || `Sudoku! Use 1-${n} once in each row, column and box.`, lines: [], grid: { n, br, bc, cells: p }, answers, style: "grid" };
+    return { title: s.title || `Sudoku! Use 1-${n} once in each row, column and box.`, lines: [], pic: { kind: "sudoku", n, br, bc, cells: p }, answers };
   },
-  // items: ["prompt one", "prompt two", ...]
-  bank: (s, items) => ({ title: s.title || "", lines: [pick(items)], answers: [] }),
+  // settings: { width, height, title } — a fresh maze every slip
+  maze: (s) => {
+    const w = s.width || 9, h = s.height || 9, n = w * h;
+    const right = Array(n).fill(true), down = Array(n).fill(true), seen = Array(n).fill(false), stack = [0];
+    seen[0] = true;
+    while (stack.length) {
+      const k = stack[stack.length - 1], x = k % w, y = Math.floor(k / w);
+      const next = shuffled([[1, 0], [-1, 0], [0, 1], [0, -1]]).map(([dx, dy]) => [x + dx, y + dy])
+        .find(([nx, ny]) => nx >= 0 && ny >= 0 && nx < w && ny < h && !seen[ny * w + nx]);
+      if (!next) { stack.pop(); continue; }
+      const [nx, ny] = next, j = ny * w + nx;
+      seen[j] = true; stack.push(j);
+      if (nx > x) right[k] = false; else if (nx < x) right[j] = false; else if (ny > y) down[k] = false; else down[j] = false;
+    }
+    return { title: s.title || "Find your way from START to FINISH!", lines: [], answers: [], pic: { kind: "maze", w, h, right, down } };
+  },
+  // settings: { curves, title } — a random scribble to turn into a drawing
+  squiggle: (s) => {
+    const pts = Array.from({ length: (s.curves || 2) * 3 + 1 }, () => [rand(40, 536), rand(20, 340)]);
+    return { title: s.title || "Turn this squiggle into a drawing!", lines: [], answers: [], pic: { kind: "squiggle", pts } };
+  },
+  // items: ["a prompt", ...] or [{ "q": "question", "a": "answer" }, ...]
+  bank: (s, items) => {
+    const it = pick(items);
+    return typeof it === "string" ? { title: s.title || "", lines: [it], answers: [] } : { title: s.title || "", lines: [it.q], answers: [it.a] };
+  },
 };
 
 // ---- Sudoku helpers ----
@@ -73,6 +97,37 @@ function countSolutions(g, n, br, bc, limit = 2) {
 }
 // Draws a grid with the standard Canvas 2D API, so the browser preview and the
 // Pi's printed image come from the same code. Returns the height used.
+// Draws any slip picture. Sizes are in printer dots (576 across); returns the height used.
+export function drawPicture(ctx, pic, x, y, width, font = "sans-serif") {
+  ctx.fillStyle = "#000"; ctx.strokeStyle = "#000"; ctx.lineJoin = "round";
+  if (pic.kind === "sudoku") return drawGrid(ctx, pic, x, y, width, font);
+  if (pic.kind === "squiggle") {
+    const f = width / 576, [p0, ...rest] = pic.pts.map(([px, py]) => [x + px * f, y + py * f]);
+    ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(...p0);
+    for (let i = 0; i + 2 < rest.length; i += 3) ctx.bezierCurveTo(...rest[i], ...rest[i + 1], ...rest[i + 2]);
+    ctx.stroke();
+    return 360 * f;
+  }
+  if (pic.kind === "maze") {
+    const { w, h, right, down } = pic, cell = Math.floor(Math.min(60, width / w));
+    const x0 = Math.round(x + (width - cell * w) / 2), top = y + 34;
+    ctx.font = `bold 24px ${font}`; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ctx.fillText("START", x0, top - 8);
+    ctx.textAlign = "right"; ctx.fillText("FINISH", x0 + w * cell, top + h * cell + 30);
+    ctx.lineWidth = 4; ctx.lineCap = "square"; ctx.beginPath();
+    ctx.moveTo(x0 + cell, top); ctx.lineTo(x0 + w * cell, top);           // top wall, open at START
+    ctx.moveTo(x0, top); ctx.lineTo(x0, top + h * cell);                   // left wall
+    for (let k = 0; k < w * h; k++) {
+      const cx = x0 + (k % w) * cell, cy = top + Math.floor(k / w) * cell;
+      if (right[k]) { ctx.moveTo(cx + cell, cy); ctx.lineTo(cx + cell, cy + cell); }
+      if (down[k] && k !== w * h - 1) { ctx.moveTo(cx, cy + cell); ctx.lineTo(cx + cell, cy + cell); }  // open at FINISH
+    }
+    ctx.stroke();
+    return 34 + h * cell + 40;
+  }
+  return 0;
+}
+
 export function drawGrid(ctx, grid, x, y, width, font = "sans-serif") {
   const { n, br, bc, cells } = grid;
   const cell = Math.floor(Math.min(100, width / n)), size = cell * n;
