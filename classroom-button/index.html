@@ -75,6 +75,12 @@ textarea{min-height:120px;font:15px/1.4 "Courier Prime",monospace}
 </main>
 <p id="signedOut" class="empty" style="margin:32px">Sign in with your teacher Google account to manage activities.</p>
 
+<script>
+// Shows any startup or sign-in error on the page instead of failing silently.
+function showError(msg) { const el = document.getElementById("signedOut"); el.hidden = false; el.textContent = "Problem: " + msg; }
+window.addEventListener("error", (e) => showError(e.message + (e.filename ? " (" + e.filename.split("/").pop() + ")" : "")));
+window.addEventListener("unhandledrejection", (e) => showError(e.reason?.code || e.reason?.message || String(e.reason)));
+</script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -82,23 +88,16 @@ import { getFirestore, collection, doc, onSnapshot, addDoc, updateDoc, deleteDoc
 import { GENERATORS, makeSlip } from "./generators.js";
 
 // Paste your config from Firebase console → Project settings → Your apps.
-  // Import the functions you need from the SDKs you need
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
-  // TODO: Add SDKs for Firebase products that you want to use
-  // https://firebase.google.com/docs/web/setup#available-libraries
+const firebaseConfig = {
+  apiKey: "AIzaSyCgp0dk23ooDCUk0ovdw-eU4BlTiX0PO3o",
+  authDomain: "classroom-button-ca177.firebaseapp.com",
+  projectId: "classroom-button-ca177",
+  storageBucket: "classroom-button-ca177.firebasestorage.app",
+  messagingSenderId: "471153509064",
+  appId: "1:471153509064:web:a42650e2dacc2647241bfd"
+};
 
-  // Your web app's Firebase configuration
-  const firebaseConfig = {
-    apiKey: "AIzaSyCgp0dk23ooDCUk0ovdw-eU4BlTiX0PO3o",
-    authDomain: "classroom-button-ca177.firebaseapp.com",
-    projectId: "classroom-button-ca177",
-    storageBucket: "classroom-button-ca177.firebasestorage.app",
-    messagingSenderId: "471153509064",
-    appId: "1:471153509064:web:a42650e2dacc2647241bfd"
-  };
-
-  // Initialize Firebase
-  const app = initializeApp(firebaseConfig);
+const app = initializeApp(firebaseConfig);
 const auth = getAuth(app), db = getFirestore(app);
 const $ = (id) => document.getElementById(id);
 let activities = [], unsub = null;
@@ -106,7 +105,11 @@ let activities = [], unsub = null;
 $("authBtn").onclick = async () => {
   if (auth.currentUser) return signOut(auth);
   const p = new GoogleAuthProvider();
-  try { await signInWithPopup(auth, p); } catch { await signInWithRedirect(auth, p); }
+  try { await signInWithPopup(auth, p); }
+  catch (e) {
+    if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") await signInWithRedirect(auth, p);
+    else showError(e.code || e.message);
+  }
 };
 
 onAuthStateChanged(auth, (user) => {
