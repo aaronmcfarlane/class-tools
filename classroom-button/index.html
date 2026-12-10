@@ -36,8 +36,9 @@ textarea{min-height:120px;font:15px/1.4 "Courier Prime",monospace}
   box-shadow:0 2px 0 var(--line)}
 .slip h3{margin:0 0 12px;font-size:1.1rem;text-align:center}
 .slip .ans{transform:rotate(180deg);border-top:1px dashed var(--thermal);margin-top:16px;padding-top:8px;font-size:.9rem}
+.slip canvas{display:block;width:100%;height:auto;margin:4px 0 8px}
 .slip .code{text-align:center;margin-top:12px;font-size:.85rem}
-.msg{color:var(--muted);min-height:1.5em}
+.msg{color:var(--muted);min-height:1.5em;white-space:pre-line}
 .empty{color:var(--muted);border:2px dashed var(--line);border-radius:14px;padding:20px}
 @media (prefers-reduced-motion:reduce){.switch::after{transition:none}}
 </style>
@@ -88,7 +89,7 @@ window.addEventListener("unhandledrejection", (e) => showError(e.reason?.code ||
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, addDoc, updateDoc, deleteDoc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { GENERATORS, makeSlip } from "./generators.js";
+import { GENERATORS, makeSlip, drawGrid } from "./generators.js";
 
 // Paste your config from Firebase console → Project settings → Your apps.
 const firebaseConfig = {
@@ -153,12 +154,21 @@ function render() {
   for (const a of activities) sel.append(new Option(a.name, a.id));
 }
 
-function showSlip(a) {
+async function showSlip(a) {
+  await document.fonts.load("bold 60px 'Atkinson Hyperlegible'");
   const s = makeSlip(a), box = $("slip"); box.replaceChildren();
   const add = (tag, text, cls) => { const el = document.createElement(tag); el.textContent = text; if (cls) el.className = cls; box.append(el); return el; };
   if (s.title) add("h3", s.title);
   for (const l of s.lines) add("div", l);
-  if (s.answers.length) add("div", "Answers: " + s.answers.join("   "), "ans");
+  if (s.grid) {
+    // Same drawing code and size as the printed slip (576 dots wide).
+    const c = document.createElement("canvas"); c.width = 576; c.height = 576;
+    const ctx = c.getContext("2d");
+    c.height = drawGrid(ctx, s.grid, 16, 4, 544, "'Atkinson Hyperlegible', sans-serif") + 12;
+    drawGrid(ctx, s.grid, 16, 4, 544, "'Atkinson Hyperlegible', sans-serif");   // redraw: resizing clears the canvas
+    box.append(c);
+  }
+  if (s.answers.length) add("div", "Answers:" + (s.grid ? "\n" + s.answers.join("\n") : " " + s.answers.join("   ")), "ans").style.whiteSpace = "pre-line";
   add("div", s.code, "code");
 }
 
@@ -185,7 +195,7 @@ $("codeBtn").onclick = async () => {
   const code = $("codeBox").value.trim().toUpperCase();
   if (!code) return;
   const snap = await getDoc(doc(db, "slips", code));
-  $("codeMsg").textContent = snap.exists() ? `${snap.data().activityName}: ${snap.data().answers.join("   ") || "No answers on this slip."}` : `No slip found with code ${code}.`;
+  $("codeMsg").textContent = snap.exists() ? `${snap.data().activityName}: ${snap.data().answers.join("\n") || "No answers on this slip."}` : `No slip found with code ${code}.`;
 };
 </script>
 </body>
