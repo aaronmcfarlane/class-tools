@@ -20,9 +20,78 @@ export const GENERATORS = {
     }
     return { title: s.title || "Find the missing number", lines, answers };
   },
+  // settings: { size: 4 | 6 | 9, clues, title }
+  sudoku: (s) => {
+    const n = [4, 6, 9].includes(s.size) ? s.size : 4;
+    const [br, bc] = BOX[n];
+    const clues = s.clues || { 4: 8, 6: 18, 9: 40 }[n];
+    const sol = Array(n * n).fill(0);
+    fill(sol, n, br, bc);
+    const p = [...sol];
+    for (const k of shuffled([...p.keys()])) {
+      if (p.filter(Boolean).length <= clues) break;
+      const keep = p[k]; p[k] = 0;
+      if (countSolutions(p, n, br, bc) !== 1) p[k] = keep;   // keep the puzzle to one answer
+    }
+    const answers = [];
+    for (let r = 0; r < n; r++) {
+      let row = "";
+      for (let c = 0; c < n; c++) row += sol[r * n + c] + ((c + 1) % bc === 0 && c < n - 1 ? " " : "");
+      answers.push(row);
+    }
+    return { title: s.title || `Sudoku! Use 1-${n} once in each row, column and box.`, lines: [], grid: { n, br, bc, cells: p }, answers, style: "grid" };
+  },
   // items: ["prompt one", "prompt two", ...]
   bank: (s, items) => ({ title: s.title || "", lines: [pick(items)], answers: [] }),
 };
+
+// ---- Sudoku helpers ----
+const BOX = { 4: [2, 2], 6: [2, 3], 9: [3, 3] };   // box height, box width
+const shuffled = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = rand(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function fits(g, n, br, bc, r, c, v) {
+  for (let i = 0; i < n; i++) if (g[r * n + i] === v || g[i * n + c] === v) return false;
+  const r0 = r - (r % br), c0 = c - (c % bc);
+  for (let i = 0; i < br; i++) for (let j = 0; j < bc; j++) if (g[(r0 + i) * n + c0 + j] === v) return false;
+  return true;
+}
+function fill(g, n, br, bc) {
+  const k = g.indexOf(0);
+  if (k < 0) return true;
+  for (const v of shuffled([...Array(n)].map((_, i) => i + 1))) {
+    if (fits(g, n, br, bc, Math.floor(k / n), k % n, v)) { g[k] = v; if (fill(g, n, br, bc)) return true; g[k] = 0; }
+  }
+  return false;
+}
+function countSolutions(g, n, br, bc, limit = 2) {
+  const k = g.indexOf(0);
+  if (k < 0) return 1;
+  let count = 0;
+  for (let v = 1; v <= n && count < limit; v++) {
+    if (fits(g, n, br, bc, Math.floor(k / n), k % n, v)) { g[k] = v; count += countSolutions(g, n, br, bc, limit - count); g[k] = 0; }
+  }
+  return count;
+}
+// Draws a grid with the standard Canvas 2D API, so the browser preview and the
+// Pi's printed image come from the same code. Returns the height used.
+export function drawGrid(ctx, grid, x, y, width, font = "sans-serif") {
+  const { n, br, bc, cells } = grid;
+  const cell = Math.floor(Math.min(100, width / n)), size = cell * n;
+  const x0 = Math.round(x + (width - size) / 2);
+  ctx.fillStyle = "#000"; ctx.strokeStyle = "#000"; ctx.lineCap = "square";
+  for (let i = 0; i <= n; i++) {
+    for (const [isRow, step] of [[true, br], [false, bc]]) {
+      ctx.lineWidth = i === 0 || i === n ? 6 : i % step === 0 ? 5 : 2;
+      ctx.beginPath();
+      if (isRow) { ctx.moveTo(x0, y + i * cell); ctx.lineTo(x0 + size, y + i * cell); }
+      else { ctx.moveTo(x0 + i * cell, y); ctx.lineTo(x0 + i * cell, y + size); }
+      ctx.stroke();
+    }
+  }
+  ctx.font = `bold ${Math.round(cell * 0.6)}px ${font}`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  cells.forEach((v, k) => { if (v) ctx.fillText(String(v), x0 + (k % n + 0.5) * cell, y + (Math.floor(k / n) + 0.55) * cell); });
+  return size;
+}
 
 export function makeSlip(activity) {
   const gen = GENERATORS[activity.type];
