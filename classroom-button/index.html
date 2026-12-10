@@ -22,6 +22,9 @@ button.big{background:var(--red);color:#fff;width:100%;font-size:1.2rem}
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 input,textarea,select{font:inherit;color:var(--ink);background:var(--surface);border:2px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
 textarea{min-height:120px;font:15px/1.4 "Courier Prime",monospace}
+details{margin-bottom:12px}
+summary{cursor:pointer;font-weight:700;font-size:1.1rem;padding:12px 4px;min-height:52px}
+summary .count{font-weight:400;color:var(--muted)}
 .act{display:flex;align-items:center;gap:16px;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:12px}
 .act.on{border-color:var(--green)}
 .act .name{flex:1;font-weight:700}
@@ -89,7 +92,7 @@ window.addEventListener("unhandledrejection", (e) => showError(e.reason?.code ||
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, addDoc, updateDoc, deleteDoc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { GENERATORS, makeSlip, drawGrid } from "./generators.js";
+import { GENERATORS, makeSlip, drawPicture } from "./generators.js";
 
 // Paste your config from Firebase console → Project settings → Your apps.
 const firebaseConfig = {
@@ -105,6 +108,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app), db = getFirestore(app);
 const $ = (id) => document.getElementById(id);
 let activities = [], unsub = null;
+const openSubjects = new Set();   // which subject groups are expanded
 
 $("authBtn").onclick = async () => {
   if (auth.currentUser) return signOut(auth);
@@ -134,11 +138,27 @@ function render() {
     p.textContent = "No activities yet. Paste one below to get started.";
     list.append(p);
   }
-  for (const a of activities) {
+  const groups = {};
+  for (const a of activities) (groups[a.subject || "Other"] ??= []).push(a);
+  for (const subject of Object.keys(groups).sort()) {
+    const d = document.createElement("details"), sum = document.createElement("summary"), count = document.createElement("span");
+    const items = groups[subject], on = items.filter((a) => a.enabled).length;
+    d.open = openSubjects.has(subject);
+    d.ontoggle = () => (d.open ? openSubjects.add(subject) : openSubjects.delete(subject));
+    count.className = "count"; count.textContent = ` ${on} of ${items.length} on`;
+    sum.append(subject, count); d.append(sum); list.append(d);
+    for (const a of items) d.append(activityRow(a));
+  }
+  const sel = $("printWhich"); sel.replaceChildren(new Option("Random from activities that are on", ""));
+  for (const a of activities) sel.append(new Option(a.name, a.id));
+}
+
+function activityRow(a) {
+  {
     const row = document.createElement("div"); row.className = "act" + (a.enabled ? " on" : "");
     const name = document.createElement("div"); name.className = "name"; name.textContent = a.name;
     const type = document.createElement("span"); type.className = "type";
-    type.textContent = a.type === "bank" ? `${(a.items || []).length} prompts` : "Generated problems";
+    type.textContent = a.type === "bank" ? `${(a.items || []).length} prompts` : "New every slip";
     name.append(type);
     const sw = document.createElement("button"); sw.className = "switch";
     sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", !!a.enabled);
@@ -148,10 +168,9 @@ function render() {
     prev.onclick = () => showSlip(a);
     const del = document.createElement("button"); del.className = "ghost"; del.textContent = "Delete";
     del.onclick = () => { if (del.dataset.armed) deleteDoc(doc(db, "activities", a.id)); else { del.dataset.armed = 1; del.textContent = "Tap to confirm"; } };
-    row.append(name, sw, prev, del); list.append(row);
+    row.append(name, sw, prev, del);
+    return row;
   }
-  const sel = $("printWhich"); sel.replaceChildren(new Option("Random from activities that are on", ""));
-  for (const a of activities) sel.append(new Option(a.name, a.id));
 }
 
 async function showSlip(a) {
@@ -160,15 +179,15 @@ async function showSlip(a) {
   const add = (tag, text, cls) => { const el = document.createElement(tag); el.textContent = text; if (cls) el.className = cls; box.append(el); return el; };
   if (s.title) add("h3", s.title);
   for (const l of s.lines) add("div", l);
-  if (s.grid) {
+  if (s.pic) {
     // Same drawing code and size as the printed slip (576 dots wide).
-    const c = document.createElement("canvas"); c.width = 576; c.height = 576;
-    const ctx = c.getContext("2d");
-    c.height = drawGrid(ctx, s.grid, 16, 4, 544, "'Atkinson Hyperlegible', sans-serif") + 12;
-    drawGrid(ctx, s.grid, 16, 4, 544, "'Atkinson Hyperlegible', sans-serif");   // redraw: resizing clears the canvas
+    const c = document.createElement("canvas"), font = "'Atkinson Hyperlegible', sans-serif";
+    c.width = 576; c.height = 800;
+    c.height = Math.ceil(drawPicture(c.getContext("2d"), s.pic, 16, 4, 544, font)) + 12;
+    drawPicture(c.getContext("2d"), s.pic, 16, 4, 544, font);   // redraw: resizing clears the canvas
     box.append(c);
   }
-  if (s.answers.length) add("div", "Answers:" + (s.grid ? "\n" + s.answers.join("\n") : " " + s.answers.join("   ")), "ans").style.whiteSpace = "pre-line";
+  if (s.answers.length) add("div", "Answers:" + (s.pic ? "\n" + s.answers.join("\n") : " " + s.answers.join("   ")), "ans").style.whiteSpace = "pre-line";
   add("div", s.code, "code");
 }
 
