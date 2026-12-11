@@ -165,6 +165,12 @@ export const GENERATORS = {
     const { words } = pick(items);
     return { title: s.title || `Change one letter at a time to turn ${words[0]} into ${words.at(-1)}!`, lines: [], answers: [words.join(", ")], pic: { kind: "ladder", words } };
   },
+  // items: [{ "name": "heart", "rows": ["..#..", ...] }, ...] — "#" squares get coloured in
+  pixelart: (s, items) => {
+    const { name, rows } = pick(items), L = "ABCDEFGHIJKL";
+    const cells = rows.flatMap((r, y) => [...r].map((ch, x) => (ch === "#" ? L[x] + (y + 1) : null))).filter(Boolean);
+    return { title: s.title || "Colour in each square to find the mystery picture!", lines: [cells.join("  ")], answers: [`It's a ${name}!`], pic: { kind: "coords", cols: rows[0].length, rows: rows.length } };
+  },
   // items: ["a prompt", ...] or [{ "q": "question", "a": "answer" }, ...]
   bank: (s, items) => {
     const it = pick(items);
@@ -309,6 +315,17 @@ export function drawPicture(ctx, pic, x, y, width, font = "sans-serif") {
       }
     });
     return words.length * (b + gap) + 8;
+  }
+  if (pic.kind === "coords") {
+    const { cols, rows } = pic, cell = Math.floor(Math.min(56, width / (cols + 1))), x0 = x + (width - cell * (cols + 1)) / 2 + cell, y0 = y + cell;
+    ctx.font = `bold ${Math.round(cell * 0.5)}px ${font}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (let i = 0; i < cols; i++) ctx.fillText("ABCDEFGHIJKL"[i], x0 + (i + 0.5) * cell, y + cell / 2);
+    for (let j = 0; j < rows; j++) ctx.fillText(String(j + 1), x0 - cell / 2, y0 + (j + 0.5) * cell);
+    ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i <= cols; i++) { ctx.moveTo(x0 + i * cell, y0); ctx.lineTo(x0 + i * cell, y0 + rows * cell); }
+    for (let j = 0; j <= rows; j++) { ctx.moveTo(x0, y0 + j * cell); ctx.lineTo(x0 + cols * cell, y0 + j * cell); }
+    ctx.stroke();
+    return (rows + 1) * cell + 8;
   }
   return 0;
 }
