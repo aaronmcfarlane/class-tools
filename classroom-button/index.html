@@ -92,7 +92,8 @@ window.addEventListener("unhandledrejection", (e) => showError(e.reason?.code ||
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, addDoc, updateDoc, deleteDoc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { GENERATORS, makeSlip, drawPicture } from "./generators.js";
+// Always load the newest generators.js, so browser caching never mixes old and new files.
+const { GENERATORS, makeSlip, drawPicture } = await import(`./generators.js?v=${Date.now()}`);
 
 // Paste your config from Firebase console → Project settings → Your apps.
 const firebaseConfig = {
