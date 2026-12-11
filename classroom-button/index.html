@@ -197,6 +197,7 @@ $("importBtn").onclick = async () => {
     const a = JSON.parse($("importBox").value);
     if (!a.name || !GENERATORS[a.type]) throw new Error("The file needs a name and a known type.");
     if (a.type === "bank" && !a.items?.length) throw new Error("A prompt bank needs at least one prompt in “items”.");
+    if (Array.isArray(a.items)) a.items = a.items.map((it) => (Array.isArray(it) ? { list: it } : it));   // Firestore can't store lists inside lists
     await addDoc(collection(db, "activities"), { ...a, enabled: false, createdAt: serverTimestamp() });
     $("importBox").value = ""; msg.textContent = `Added “${a.name}”. Switch it on to use it.`;
   } catch (e) { msg.textContent = e instanceof SyntaxError ? "That isn’t a valid activity file. Copy the whole block from Claude and try again." : e.message; }
