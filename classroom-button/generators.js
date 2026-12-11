@@ -158,7 +158,8 @@ export const GENERATORS = {
     }
   },
   // items: [["list", "one"], ["list", "two"], ...]; settings: { template: "Draw {0} that ... {1} ... {2}", title }
-  combo: (s, items) => ({ title: s.title || "", lines: [items.reduce((t, list, i) => t.replace(`{${i}}`, pick(list)), s.template || "")], answers: [] }),
+  // (The database can't store lists inside lists, so each list is saved as { list: [...] }.)
+  combo: (s, items) => ({ title: s.title || "", lines: [items.reduce((t, l, i) => t.replace(`{${i}}`, pick(Array.isArray(l) ? l : l.list)), s.template || "")], answers: [] }),
   // items: [{ "words": ["CAT", "COT", "DOT", "DOG"] }, ...]
   ladder: (s, items) => {
     const { words } = pick(items);
