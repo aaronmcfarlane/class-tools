@@ -25,6 +25,8 @@ textarea{min-height:120px;font:15px/1.4 "Courier Prime",monospace}
 details{margin-bottom:12px}
 summary{cursor:pointer;font-weight:700;font-size:1.1rem;padding:12px 4px;min-height:52px}
 summary .count{font-weight:400;color:var(--muted)}
+.settings{background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:14px 18px;margin:-4px 0 16px}
+.settings label{display:block;margin-bottom:10px;font-weight:700}
 .act{display:flex;align-items:center;gap:16px;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:12px}
 .act.on{border-color:var(--green)}
 .act .name{flex:1;font-weight:700}
@@ -60,13 +62,6 @@ summary .count{font-weight:400;color:var(--muted)}
       <h2>Activities</h2>
       <div id="list"></div>
     </section>
-    <section>
-      <h2>Add an activity</h2>
-      <p class="msg">Paste the activity file Claude gave you.</p>
-      <textarea id="importBox" aria-label="Activity file"></textarea>
-      <div class="row"><button id="importBtn">Add activity</button></div>
-      <p id="importMsg" class="msg" role="status"></p>
-    </section>
   </div>
   <aside>
     <div id="slip" class="slip" aria-live="polite"><p>Tap “Preview” on an activity to see a sample slip.</p></div>
@@ -91,9 +86,11 @@ window.addEventListener("unhandledrejection", (e) => showError(e.reason?.code ||
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, onSnapshot, addDoc, updateDoc, deleteDoc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-// Always load the newest generators.js, so browser caching never mixes old and new files.
-const { GENERATORS, makeSlip, drawPicture } = await import(`./generators.js?v=${Date.now()}`);
+import { getFirestore, collection, doc, onSnapshot, addDoc, updateDoc, deleteDoc, getDoc, serverTimestamp, setDoc, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+// Always load the newest files, so browser caching never mixes old and new versions.
+const v = Date.now();
+const { makeSlip, drawPicture } = await import(`./generators.js?v=${v}`);
+const { ACTIVITIES } = await import(`./activities.js?v=${v}`);
 
 // Paste your config from Firebase console → Project settings → Your apps.
 const firebaseConfig = {
@@ -108,7 +105,8 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app), db = getFirestore(app);
 const $ = (id) => document.getElementById(id);
-let activities = [], unsub = null;
+let activities = [], state = {}, unsub = null;
+const editing = new Set();   // activities with their settings panel open
 const openSubjects = new Set();   // which subject groups are expanded
 
 $("authBtn").onclick = async () => {
@@ -127,7 +125,9 @@ onAuthStateChanged(auth, (user) => {
   $("app").hidden = !user; $("signedOut").hidden = !!user;
   if (unsub) { unsub(); unsub = null; }
   if (user) unsub = onSnapshot(collection(db, "activities"), (snap) => {
-    activities = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    // The database only stores what you change: on/off and any setting you've edited.
+    state = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
+    activities = ACTIVITIES.map((a) => ({ ...a, settings: { ...a.settings, ...state[a.id]?.settings }, enabled: !!state[a.id]?.enabled }));
     render();
   }, (e) => { $("signedOut").hidden = false; $("signedOut").textContent = "This account can’t open the activities. Check the email in your Firestore rules."; });
 });
@@ -136,7 +136,7 @@ function render() {
   const list = $("list"); list.replaceChildren();
   if (!activities.length) {
     const p = document.createElement("p"); p.className = "empty";
-    p.textContent = "No activities yet. Paste one below to get started.";
+    p.textContent = "No activities yet. Add some to activities.js.";
     list.append(p);
   }
   const groups = {};
@@ -148,7 +148,7 @@ function render() {
     d.ontoggle = () => (d.open ? openSubjects.add(subject) : openSubjects.delete(subject));
     count.className = "count"; count.textContent = ` ${on} of ${items.length} on`;
     sum.append(subject, count); d.append(sum); list.append(d);
-    for (const a of items) d.append(activityRow(a));
+    for (const a of items) { d.append(activityRow(a)); if (editing.has(a.id)) d.append(settingsForm(a)); }
   }
   const sel = $("printWhich"); sel.replaceChildren(new Option("Random from activities that are on", ""));
   for (const a of activities) sel.append(new Option(a.name, a.id));
@@ -164,12 +164,13 @@ function activityRow(a) {
     const sw = document.createElement("button"); sw.className = "switch";
     sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", !!a.enabled);
     sw.setAttribute("aria-label", `${a.name} on the button`);
-    sw.onclick = () => updateDoc(doc(db, "activities", a.id), { enabled: !a.enabled });
+    sw.onclick = () => setDoc(doc(db, "activities", a.id), { enabled: !a.enabled }, { merge: true });
     const prev = document.createElement("button"); prev.className = "ghost"; prev.textContent = "Preview";
     prev.onclick = () => showSlip(a);
-    const del = document.createElement("button"); del.className = "ghost"; del.textContent = "Delete";
-    del.onclick = () => { if (del.dataset.armed) deleteDoc(doc(db, "activities", a.id)); else { del.dataset.armed = 1; del.textContent = "Tap to confirm"; } };
-    row.append(name, sw, prev, del);
+    const set = document.createElement("button"); set.className = "ghost"; set.textContent = "Settings";
+    set.onclick = () => { editing.has(a.id) ? editing.delete(a.id) : editing.add(a.id); render(); };
+    row.append(name, sw, prev);
+    if (Object.keys(a.settings || {}).length) row.append(set);
     return row;
   }
 }
@@ -192,17 +193,31 @@ async function showSlip(a) {
   add("div", s.code, "code");
 }
 
-$("importBtn").onclick = async () => {
-  const msg = $("importMsg");
-  try {
-    const a = JSON.parse($("importBox").value);
-    if (!a.name || !GENERATORS[a.type]) throw new Error("The file needs a name and a known type.");
-    if (a.type === "bank" && !a.items?.length) throw new Error("A prompt bank needs at least one prompt in “items”.");
-    if (Array.isArray(a.items)) a.items = a.items.map((it) => (Array.isArray(it) ? { list: it } : it));   // Firestore can't store lists inside lists
-    await addDoc(collection(db, "activities"), { ...a, enabled: false, createdAt: serverTimestamp() });
-    $("importBox").value = ""; msg.textContent = `Added “${a.name}”. Switch it on to use it.`;
-  } catch (e) { msg.textContent = e instanceof SyntaxError ? "That isn’t a valid activity file. Copy the whole block from Claude and try again." : e.message; }
-};
+// Edit an activity's settings. Changes are saved to the database; the catalog file is untouched.
+function settingsForm(a) {
+  const box = document.createElement("div"); box.className = "settings";
+  const defaults = ACTIVITIES.find((x) => x.id === a.id).settings, inputs = {};
+  for (const [key, def] of Object.entries(defaults)) {
+    const label = document.createElement("label"), input = document.createElement("input");
+    label.textContent = key;
+    input.type = typeof def === "number" ? "number" : "text";
+    input.value = Array.isArray(a.settings[key]) ? a.settings[key].join(", ") : a.settings[key];
+    inputs[key] = input; label.append(input); box.append(label);
+  }
+  const save = document.createElement("button"), reset = document.createElement("button"), row = document.createElement("div");
+  save.textContent = "Save"; reset.textContent = "Back to defaults"; reset.className = "ghost"; row.className = "row";
+  save.onclick = () => {
+    const out = {};
+    for (const [key, def] of Object.entries(defaults)) {
+      const raw = inputs[key].value;
+      out[key] = typeof def === "number" ? +raw : Array.isArray(def) ? raw.split(",").map((t) => t.trim()).filter(Boolean) : raw;
+    }
+    setDoc(doc(db, "activities", a.id), { settings: out }, { merge: true });
+  };
+  reset.onclick = () => setDoc(doc(db, "activities", a.id), { settings: deleteField() }, { merge: true });
+  row.append(save, reset); box.append(row);
+  return box;
+}
 
 $("printBtn").onclick = async () => {
   const count = Math.min(40, Math.max(1, +$("printCount").value || 1));
