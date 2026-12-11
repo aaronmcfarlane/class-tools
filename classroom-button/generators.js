@@ -131,6 +131,39 @@ export const GENERATORS = {
     const pts = ys.map((y, i) => [i === 0 || i === ys.length - 1 ? 0 : rand(1, 5), y]);
     return { title: s.title || "Finish the picture so both sides match the mirror line!", lines: [], answers: [], pic: { kind: "symmetry", pts } };
   },
+  // settings: { size, ops, title } — cages show a target and an operation
+  kenken: (s) => {
+    const n = s.size === 5 ? 5 : 4, ops = s.ops?.length ? s.ops : ["+", "-"];
+    for (let tries = 0; ; tries++) {
+      const sol = Array(n * n).fill(0), cage = Array(n * n).fill(-1), cages = [];
+      fill(sol, n, 1, n);
+      for (const k of shuffled([...sol.keys()])) {
+        if (cage[k] >= 0) continue;
+        const cells = [k], want = pick([1, 2, 2, 2, 3]);
+        cage[k] = cages.length;
+        while (cells.length < want) {
+          const nb = shuffled(cells.flatMap((c) => [c - n, c + n, c % n ? c - 1 : -1, c % n < n - 1 ? c + 1 : -1])).find((c) => c >= 0 && c < n * n && cage[c] < 0);
+          if (nb === undefined) break;
+          cage[nb] = cages.length; cells.push(nb);
+        }
+        const v = cells.map((c) => sol[c]);
+        const op = cells.length === 1 ? "" : pick(cells.length === 2 ? ops.filter((o) => o !== "÷" || Math.max(...v) % Math.min(...v) === 0) : ops.filter((o) => o === "+" || o === "×")) || "+";
+        cages.push({ cells, op, target: cageValue(op, v) });
+      }
+      if (kenCount(Array(n * n).fill(0), n, cage, cages) === 1 || tries > 40) {
+        const answers = [];
+        for (let r = 0; r < n; r++) answers.push(sol.slice(r * n, r * n + n).join(" "));
+        return { title: s.title || `KenKen! Use 1-${n} once in each row and column. Each cage makes its number.`, lines: [], answers, pic: { kind: "kenken", n, cage, cages } };
+      }
+    }
+  },
+  // items: [["list", "one"], ["list", "two"], ...]; settings: { template: "Draw {0} that ... {1} ... {2}", title }
+  combo: (s, items) => ({ title: s.title || "", lines: [items.reduce((t, list, i) => t.replace(`{${i}}`, pick(list)), s.template || "")], answers: [] }),
+  // items: [{ "words": ["CAT", "COT", "DOT", "DOG"] }, ...]
+  ladder: (s, items) => {
+    const { words } = pick(items);
+    return { title: s.title || `Change one letter at a time to turn ${words[0]} into ${words.at(-1)}!`, lines: [], answers: [words.join(", ")], pic: { kind: "ladder", words } };
+  },
   // items: ["a prompt", ...] or [{ "q": "question", "a": "answer" }, ...]
   bank: (s, items) => {
     const it = pick(items);
@@ -251,7 +284,50 @@ export function drawPicture(ctx, pic, x, y, width, font = "sans-serif") {
     ctx.lineWidth = 6; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(...P(pic.pts[0])); pic.pts.slice(1).forEach((pt) => ctx.lineTo(...P(pt))); ctx.stroke();
     return 8 * cell + 14;
   }
+  if (pic.kind === "kenken") {
+    const { n, cage, cages } = pic, cell = Math.floor(Math.min(110, width / n)), x0 = x + (width - cell * n) / 2, y0 = y + 4;
+    ctx.lineWidth = 1.5; ctx.strokeRect(x0, y0, cell * n, cell * n);
+    for (let k = 0; k < n * n; k++) {
+      const cx = x0 + (k % n) * cell, cy = y0 + Math.floor(k / n) * cell;
+      if (k % n < n - 1) { ctx.lineWidth = cage[k] === cage[k + 1] ? 1.5 : 6; ctx.beginPath(); ctx.moveTo(cx + cell, cy); ctx.lineTo(cx + cell, cy + cell); ctx.stroke(); }
+      if (k < n * (n - 1)) { ctx.lineWidth = cage[k] === cage[k + n] ? 1.5 : 6; ctx.beginPath(); ctx.moveTo(cx, cy + cell); ctx.lineTo(cx + cell, cy + cell); ctx.stroke(); }
+    }
+    ctx.lineWidth = 7; ctx.strokeRect(x0, y0, cell * n, cell * n);
+    ctx.font = `bold 24px ${font}`; ctx.textAlign = "left"; ctx.textBaseline = "top";
+    for (const c of cages) { const k = Math.min(...c.cells); ctx.fillText(`${c.target}${c.op}`, x0 + (k % n) * cell + 8, y0 + Math.floor(k / n) * cell + 7); }
+    return cell * n + 12;
+  }
+  if (pic.kind === "ladder") {
+    const { words } = pic, L = words[0].length, b = 56, gap = 18, x0 = x + (width - L * b) / 2;
+    ctx.lineWidth = 3; ctx.font = `bold 34px ${font}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    words.forEach((w, r) => {
+      for (let i = 0; i < L; i++) {
+        const bx = x0 + i * b, by = y + 4 + r * (b + gap);
+        ctx.strokeRect(bx, by, b, b);
+        if (r === 0 || r === words.length - 1) ctx.fillText(w[i], bx + b / 2, by + b / 2 + 2);
+      }
+    });
+    return words.length * (b + gap) + 8;
+  }
   return 0;
+}
+
+const cageValue = (op, v) => op === "+" ? v.reduce((a, b) => a + b, 0) : op === "×" ? v.reduce((a, b) => a * b, 1)
+  : op === "-" ? Math.abs(v[0] - v[1]) : op === "÷" ? Math.max(...v) / Math.min(...v) : v[0];
+
+// Counts KenKen solutions (stops at 2).
+function kenCount(g, n, cage, cages, limit = 2) {
+  const k = g.indexOf(0);
+  if (k < 0) return 1;
+  let count = 0;
+  for (let v = 1; v <= n && count < limit; v++) {
+    if (!fits(g, n, 1, n, Math.floor(k / n), k % n, v)) continue;
+    g[k] = v;
+    const c = cages[cage[k]], vals = c.cells.map((i) => g[i]);
+    if (vals.includes(0) || cageValue(c.op, vals) === c.target) count += kenCount(g, n, cage, cages, limit - count);
+    g[k] = 0;
+  }
+  return count;
 }
 
 // Counts Futoshiki solutions (stops at 2): rows and columns unique, signs obeyed.
