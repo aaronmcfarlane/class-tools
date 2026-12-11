@@ -94,6 +94,43 @@ export const GENERATORS = {
     const d = rand(s.minParts || 3, s.maxParts || 10), n = rand(1, d - 1);
     return { title: s.title || `Shade ${n}/${d} of the shape.`, lines: [], answers: [], pic: { kind: "fraction", d, shape: d <= 8 && Math.random() < 0.5 ? "circle" : "bar" } };
   },
+  // settings: { max, maxTarget, title } — always has at least one solution
+  target: (s) => {
+    for (;;) {
+      const nums = Array.from({ length: 4 }, () => rand(1, s.max || 9));
+      let acc = nums[0], expr = String(nums[0]);
+      for (const n of nums.slice(1)) {
+        const op = pick(acc * n <= (s.maxTarget || 50) ? ["+", "-", "×"] : ["+", "-"]);
+        if (op === "-" && acc <= n) { acc += n; expr = `(${expr} + ${n})`; continue; }
+        acc = op === "+" ? acc + n : op === "-" ? acc - n : acc * n;
+        expr = `(${expr} ${op} ${n})`;
+      }
+      if (acc < 5 || acc > (s.maxTarget || 50)) continue;
+      return { title: s.title || "Use all four numbers once, with + - × ÷, to make the target!",
+        lines: ["Numbers:  " + shuffled(nums).join("   "), `Target:  ${acc}`], answers: ["One way: " + expr.slice(1, -1) + " = " + acc] };
+    }
+  },
+  // settings: { size, clues, title } — fill each row and column with 1 to size, obeying the < > signs
+  futoshiki: (s) => {
+    const n = s.size === 5 ? 5 : 4, sol = Array(n * n).fill(0);
+    fill(sol, n, 1, n);
+    const pairs = shuffled([...sol.keys()].flatMap((k) => [k % n < n - 1 ? [k, k + 1] : null, k < n * (n - 1) ? [k, k + n] : null]).filter(Boolean)).slice(0, n + 2);
+    const p = [...sol];
+    for (const k of shuffled([...p.keys()])) {
+      if (p.filter(Boolean).length <= (s.clues ?? n + 2)) break;   // more starting numbers = easier
+      const keep = p[k]; p[k] = 0;
+      if (futoCount(p, n, pairs, sol) !== 1) p[k] = keep;
+    }
+    const answers = [];
+    for (let r = 0; r < n; r++) answers.push(sol.slice(r * n, r * n + n).join(" "));
+    return { title: s.title || `Use 1-${n} once in each row and column. Follow the < > signs!`, lines: [], answers, pic: { kind: "futoshiki", n, cells: p, signs: pairs.map(([a, b]) => [a, b, sol[a] > sol[b]]) } };
+  },
+  // settings: { title } — draw the other half
+  symmetry: (s) => {
+    const ys = shuffled([...Array(9).keys()]).slice(0, rand(5, 7)).sort((a, b) => a - b);
+    const pts = ys.map((y, i) => [i === 0 || i === ys.length - 1 ? 0 : rand(1, 5), y]);
+    return { title: s.title || "Finish the picture so both sides match the mirror line!", lines: [], answers: [], pic: { kind: "symmetry", pts } };
+  },
   // items: ["a prompt", ...] or [{ "q": "question", "a": "answer" }, ...]
   bank: (s, items) => {
     const it = pick(items);
@@ -193,7 +230,43 @@ export function drawPicture(ctx, pic, x, y, width, font = "sans-serif") {
     for (let i = 1; i < d; i++) { ctx.moveTo(x + 10 + (i * bw) / d, y + 4); ctx.lineTo(x + 10 + (i * bw) / d, y + 114); }
     ctx.stroke(); return 122;
   }
+  if (pic.kind === "futoshiki") {
+    const { n, cells, signs } = pic, c = 70, g = 40, size = n * c + (n - 1) * g, x0 = x + (width - size) / 2, at = (k) => [x0 + (k % n) * (c + g), y + 4 + Math.floor(k / n) * (c + g)];
+    ctx.lineWidth = 4; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `bold 40px ${font}`;
+    cells.forEach((v, k) => { const [cx, cy] = at(k); ctx.strokeRect(cx, cy, c, c); if (v) ctx.fillText(String(v), cx + c / 2, cy + c / 2 + 2); });
+    ctx.font = `bold 34px ${font}`;
+    for (const [a, b, aBigger] of signs) {
+      const [ax, ay] = at(a), across = b === a + 1;
+      ctx.fillText(across ? (aBigger ? ">" : "<") : aBigger ? "∨" : "∧", across ? ax + c + g / 2 : ax + c / 2, across ? ay + c / 2 + 2 : ay + c + g / 2 + 2);
+    }
+    return size + 12;
+  }
+  if (pic.kind === "symmetry") {
+    const cell = 50, x0 = x + (width - 10 * cell) / 2, mid = x0 + 5 * cell, P = ([px, py]) => [mid - px * cell, y + 4 + py * cell];
+    ctx.lineWidth = 1; ctx.beginPath();
+    for (let i = 0; i <= 10; i++) { ctx.moveTo(x0 + i * cell, y + 4); ctx.lineTo(x0 + i * cell, y + 4 + 8 * cell); }
+    for (let j = 0; j <= 8; j++) { ctx.moveTo(x0, y + 4 + j * cell); ctx.lineTo(x0 + 10 * cell, y + 4 + j * cell); }
+    ctx.stroke();
+    ctx.lineWidth = 4; ctx.setLineDash([14, 10]); ctx.beginPath(); ctx.moveTo(mid, y); ctx.lineTo(mid, y + 8 + 8 * cell); ctx.stroke(); ctx.setLineDash([]);
+    ctx.lineWidth = 6; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(...P(pic.pts[0])); pic.pts.slice(1).forEach((pt) => ctx.lineTo(...P(pt))); ctx.stroke();
+    return 8 * cell + 14;
+  }
   return 0;
+}
+
+// Counts Futoshiki solutions (stops at 2): rows and columns unique, signs obeyed.
+function futoCount(g, n, pairs, sol, limit = 2) {
+  const k = g.indexOf(0);
+  if (k < 0) return 1;
+  let count = 0;
+  for (let v = 1; v <= n && count < limit; v++) {
+    if (!fits(g, n, 1, n, Math.floor(k / n), k % n, v)) continue;
+    g[k] = v;
+    const ok = pairs.every(([a, b]) => !g[a] || !g[b] || (g[a] > g[b]) === (sol[a] > sol[b]));
+    if (ok) count += futoCount(g, n, pairs, sol, limit - count);
+    g[k] = 0;
+  }
+  return count;
 }
 
 // True if kids could fill every brick using "two known bricks give the third".
