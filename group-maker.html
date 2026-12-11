@@ -456,6 +456,8 @@ body.fullscreen .group-card {
         <div style="margin-top:10px;">
           <select onchange="loadPreset(this.value)" style="width:100%;">
             <option value="">— Load a class —</option>
+            <option value="langlois5">Ms. Langlois Grade 5</option>
+            <option value="langloisSciFr">Ms. Langlois Science/French</option>
             <option value="mcfarlane">Mr. McFarlane Grade 4</option>
           </select>
         </div>
@@ -563,6 +565,12 @@ function setMode(m) {
 
 /* ── PRESETS ── */
 function loadPreset(v) {
+  if (v === "langlois5") {
+    document.getElementById("names").value = `Adeline\nAlec\nAllegresse\nAzriel\nBella\nCaleb\nGabriel\nGrayson\nGuévara\nJacob\nKiarrah\nLux\nMarkus\nMatheo\nNoah\nSamuel`;
+  }
+  if (v === "langloisSciFr") {
+    document.getElementById("names").value = `Aaliya\nAdeline\nAliyah\nAllegresse\nAzriel\nBella\nCharlie\nDominic\nEmmanuel\nGrayson\nGuévara\nJoseph\nKiarrah\nLucas\nMarkus\nNoah\nSamuel\nTyler\nWillow`;
+  }
   if (v === "mcfarlane") {
     document.getElementById("names").value = `Alexia\nArianna\nAseel\nBenjamin\nBentley\nEthan\nJacqueline\nJaxson\nKayla\nKlayton\nKyle\nLaila\nMorgan\nNoah\nRiver\nRosalie\nSamuel`;
   }
